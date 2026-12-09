@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>شاشة العميل — عافيتوز AFIYETUZ</title>
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <style>
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background-color: var(--bg-espresso);
+      background-image:
+        radial-gradient(ellipse 75% 65% at 50% 0%, rgba(233, 66, 50, 0.28), transparent 72%),
+        radial-gradient(ellipse 65% 55% at 15% 100%, rgba(220, 86, 45, 0.22), transparent 68%);
+      color: var(--ink-on-dark);
+      text-align: center;
+    }
+    .display-card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border-radius: 30px;
+      padding: 40px 32px;
+      box-shadow: var(--shadow-pass);
+    }
+    .display-logo {
+      width: 150px;
+      margin: 0 auto 18px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.8rem;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--ink-secondary);
+    }
+    .offer-badge {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 10px 22px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-red);
+      color: #FFFFFF;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+    .giant-qr {
+      width: 320px;
+      height: 320px;
+      margin: 22px auto 16px;
+      padding: 14px;
+      border-radius: 22px;
+      background: #FFFFFF;
+      border: 3px solid var(--brand-red);
+    }
+    .giant-qr svg, .giant-qr img {
+      width: 100%;
+      height: 100%;
+    }
+    .timer-pill {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--brand-red-dark);
+      font-variant-numeric: tabular-nums;
+    }
+    .success-check {
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      display: grid;
+      place-items: center;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="display-card">
+    <img src="/assets/logo.svg" alt="شعار عافيتوز" class="display-logo">
+
+    <section id="welcomeView">
+      <h1 id="dispRestName">أهلاً بك في عافيتوز</h1>
+      <p class="subtitle">انضم لبطاقة الولاء الرقمية بدون تطبيق وبدون إنترنت</p>
+      <div id="dispOffer" class="offer-badge">اجمع 5 أختام ← الوجبة السادسة مجاناً</div>
+    </section>
+
+    <section id="scanView" class="hidden">
+      <h1>امسح الكود لتسجيل ختمك</h1>
+      <p class="subtitle">وجّه كاميرا الآيفون أو الأندرويد نحو الكود الآن</p>
+      <div id="dispQrBox" class="giant-qr"></div>
+      <div id="dispTimer" class="timer-pill">90 ثانية</div>
+    </section>
+
+    <section id="successView" class="hidden">
+      <div class="success-check" aria-hidden="true">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h1 id="successHead">تم تسجيل ختمك! بالعافية</h1>
+      <p id="successSub" class="subtitle"></p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      let timer = null;
+      let resetTimeout = null;
+      let settings = { restaurantName: 'عافيتوز', stampsRequired: 5, rewardTitle: 'الوجبة السادسة مجاناً' };
+
+      function showView(name) {
+        document.getElementById('welcomeView').classList.toggle('hidden', name !== 'welcome');
+        document.getElementById('scanView').classList.toggle('hidden', name !== 'scan');
+        document.getElementById('successView').classList.toggle('hidden', name !== 'success');
+      }
+
+      function applySettings(s) {
+        settings = s || settings;
+        document.getElementById('dispRestName').textContent = `أهلاً بك في ${settings.restaurantName || 'عافيتوز'}`;
+        document.getElementById('dispOffer').textContent = `اجمع ${settings.stampsRequired || 5} أختام ← ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+      }
+
+      function showQr(tok) {
+        clearInterval(timer);
+        clearTimeout(resetTimeout);
+        if (!tok || tok.expiresAt <= Date.now()) {
+          showView('welcome');
+          return;
+        }
+        document.getElementById('dispQrBox').innerHTML = tok.qrSvg || `<img src="${tok.qrDataUrl}" alt="QR">`;
+        showView('scan');
+        const tick = () => {
+          const left = Math.ceil((tok.expiresAt - Date.now()) / 1000);
+          if (left <= 0) {
+            clearInterval(timer);
+            showView('welcome');
+            return;
+          }
+          document.getElementById('dispTimer').textContent = `${left} ثانية`;
+        };
+        tick();
+        timer = setInterval(tick, 500);
+      }
+
+      fetch('/api/bootstrap').then((r) => r.json()).then((d) => {
+        applySettings(d.settings);
+        if (d.activeToken) showQr(d.activeToken);
+      }).catch(() => {});
+
+      const es = new EventSource('/api/events');
+      es.addEventListener('token_created', (e) => showQr(JSON.parse(e.data)));
+      es.addEventListener('token_cancelled', () => { clearInterval(timer); showView('welcome'); });
+      es.addEventListener('settings_updated', (e) => applySettings(JSON.parse(e.data).settings));
+      es.addEventListener('token_claimed', (e) => {
+        clearInterval(timer);
+        const p = JSON.parse(e.data);
+        const req = Number(settings.stampsRequired) || 5;
+        const c = p.customer;
+        document.getElementById('successHead').textContent = c.stamps >= req
+          ? `مبروك! ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة!`
+          : 'تم تسجيل ختمك بنجاح! بالعافية';
+        document.getElementById('successSub').textContent = `البطاقة ${c.id} · رصيدك الآن ${c.stamps} من ${req}`;
+        showView('success');
+        clearTimeout(resetTimeout);
+        resetTimeout = setTimeout(() => showView('welcome'), 6000);
+      });
+    })();
+  </script>
+</body>
+</html>

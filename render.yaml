@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: afiyetuz-loyalty
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: CASHIER_PIN
+        value: "1234"
+      - key: GOOGLE_WALLET_CLASS_SUFFIX
+        value: "afiyetuz_loyalty_v1"
+      - key: APPLE_PASS_TYPE_ID
+        value: "pass.com.afiyetuz.loyalty"

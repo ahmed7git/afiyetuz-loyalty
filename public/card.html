@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E94232">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="عافيتوز">
+  <title>بطاقة الولاء — عافيتوز AFIYETUZ</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/card.css">
+</head>
+<body class="card-page">
+  <main class="card-container">
+    <div id="statusBanner" class="status-banner hidden" role="status">
+      <svg id="statusIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>
+      <span id="statusText"></span>
+    </div>
+
+    <article id="walletPass" class="wallet-pass hidden" aria-label="بطاقة ولاء عافيتوز">
+      <header class="pass-header">
+        <div class="pass-brand">
+          <img src="/assets/logo.svg" alt="شعار عافيتوز" class="pass-logo">
+          <div class="pass-brand-text">
+            <h1 id="restaurantName" class="pass-brand-name">عافيتوز</h1>
+            <p class="pass-brand-sub">بطاقة الولاء الرقمية</p>
+          </div>
+        </div>
+        <div id="stampPill" class="pass-count-pill">0 / 5</div>
+      </header>
+
+      <section class="pass-vault">
+        <div class="vault-heading">
+          <h2 class="vault-title">أختام زياراتك</h2>
+          <span id="rewardTag" class="vault-reward-tag">الوجبة السادسة مجاناً</span>
+        </div>
+
+        <div id="stampsGrid" class="stamps-grid" aria-label="عداد الأختام"></div>
+
+        <p id="vaultNote" class="vault-progress-note"></p>
+        <div id="bankedChip" class="banked-chip hidden"></div>
+      </section>
+
+      <div class="pass-perforation" aria-hidden="true">
+        <div class="perforation-line"></div>
+      </div>
+
+      <footer class="pass-footer">
+        <div class="member-meta-row">
+          <div>
+            <span class="meta-label">صاحب البطاقة</span>
+            <span id="memberName" class="meta-value">عضو عافيتوز</span>
+          </div>
+          <div>
+            <span class="meta-label">رقم البطاقة</span>
+            <span id="memberSerial" class="meta-serial">AF-1001</span>
+          </div>
+        </div>
+
+        <div class="pass-qr-wrap">
+          <div id="personalQrBox" class="pass-qr-box" aria-label="كود بطاقتك الشخصي"></div>
+          <p class="pass-qr-caption">اعرض بطاقتك في المحفظة للكاشير في الزيارات القادمة — تتحدث الأختام تلقائياً</p>
+        </div>
+      </footer>
+    </article>
+
+    <section id="emptyState" class="empty-card-state hidden">
+      <img src="/assets/logo.svg" alt="شعار عافيتوز">
+      <h1>مرحباً بك في مطعم عافيتوز</h1>
+      <p>لم يتم تسجيل بطاقة على هذا الجوال بعد. امسح كود الختم المعروض على جوال الكاشير للحصول على بطاقتك فوراً وإضافتها للمحفظة.</p>
+    </section>
+
+    <div id="passActions" class="pass-actions hidden">
+      <a id="appleWalletBtn" href="#" class="btn btn-wallet hidden">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="3"/>
+          <path d="M2 10h20"/>
+          <circle cx="17" cy="14.5" r="1.2" fill="currentColor"/>
+        </svg>
+        <span>إضافة إلى Apple Wallet</span>
+      </a>
+
+      <a id="googleWalletBtn" href="#" class="btn btn-wallet hidden">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="3"/>
+          <path d="M2 10h20"/>
+          <circle cx="17" cy="14.5" r="1.2" fill="currentColor"/>
+        </svg>
+        <span>إضافة إلى Google Wallet</span>
+      </a>
+
+      <!-- Smart visual nudge for iPhone users (free $0 Home Screen App icon) -->
+      <div id="iosHomeNudge" class="ios-nudge-card hidden">
+        <img src="/assets/apple-touch-icon.png" alt="أيقونة عافيتوز" class="ios-nudge-icon">
+        <div class="ios-nudge-text">
+          <strong>ثبّت بطاقة عافيتوز على شاشة آيفونك مجاناً</strong>
+          اضغط زر المشاركة <span class="inline-ios-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span> بالأسفل ← <strong>إضافة إلى الصفحة الرئيسية</strong>
+        </div>
+      </div>
+
+      <button id="installHomeBtn" type="button" class="btn btn-primary">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+          <line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+        <span id="installHomeLabel">تثبيت البطاقة كأيقونة على الشاشة الرئيسية</span>
+      </button>
+
+      <a id="whatsappSaveBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </svg>
+        <span>حفظ رابط البطاقة في واتساب</span>
+      </a>
+
+      <button id="saveImageBtn" type="button" class="btn btn-secondary">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>حفظ البطاقة كصورة في الجوال</span>
+      </button>
+
+      <p class="pass-footnote">تتحدث أختامك تلقائياً مع كل زيارة لمطعم عافيتوز</p>
+    </div>
+  </main>
+
+  <!-- Install to Home Screen Sheet -->
+  <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="installModalTitle" class="modal-title">تثبيت بطاقة عافيتوز على الشاشة</h2>
+        <button type="button" class="icon-close" data-close="installModal" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="install-preview-row">
+        <img src="/assets/apple-touch-icon.png" alt="أيقونة عافيتوز" class="install-app-icon">
+        <div>
+          <p class="install-preview-title">بطاقة ولاء عافيتوز</p>
+          <p class="install-preview-sub">تظهر كأيقونة مباشرة على شاشة جوالك وتفتح بضغطة واحدة</p>
+        </div>
+      </div>
+      <ol id="installStepsList" class="install-steps"></ol>
+    </div>
+  </div>
+
+  <!-- Save Image Sheet (Works cleanly on iOS Safari & Android) -->
+  <div id="imageModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="imageModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="imageModalTitle" class="modal-title">بطاقتك جاهزة للحفظ</h2>
+        <button type="button" class="icon-close" data-close="imageModal" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <img id="pngPreviewImg" class="png-preview-img" alt="معاينة بطاقة ولاء عافيتوز">
+      <p id="pngHintText" class="png-hint">اضغط زر التنزيل بالأسفل، أو اضغط مطولاً على الصورة واختر «حفظ في الصور».</p>
+      <div class="pass-actions">
+        <a id="directDownloadLink" class="btn btn-primary" download="afiyetuz-loyalty-card.png">تنزيل الصورة الآن</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/card.js"></script>
+</body>
+</html>

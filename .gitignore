@@ -1,0 +1,9 @@
+node_modules/
+.env
+certs/*.pem
+certs/*.p12
+certs/*.cer
+certs/*.json
+data/*.json
+data/*.tmp
+data/backups/

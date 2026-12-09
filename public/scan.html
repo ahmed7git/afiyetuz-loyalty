@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E94232">
+  <title>تسجيل ختمك — مطعم عافيتوز</title>
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <style>
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background-color: var(--bg-page);
+      background-image: radial-gradient(circle at 50% 0%, rgba(233, 66, 50, 0.09), transparent 55%);
+    }
+    .scan-shell {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 26px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+    .scan-logo { width: 108px; margin: 0 auto 18px; }
+    .spinner {
+      width: 46px;
+      height: 46px;
+      margin: 8px auto 18px;
+      border-radius: 50%;
+      border: 3.5px solid var(--border-subtle);
+      border-top-color: var(--brand-red);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .pulse-ring {
+      width: 64px;
+      height: 64px;
+      margin: 6px auto 16px;
+      border-radius: 50%;
+      background: var(--brand-red-soft);
+      color: var(--brand-red);
+      display: grid;
+      place-items: center;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.08); opacity: 0.82; }
+    }
+    .ok-ring {
+      width: 60px;
+      height: 60px;
+      margin: 6px auto 16px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      display: grid;
+      place-items: center;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 700; }
+    p { margin: 0; font-size: 0.94rem; color: var(--ink-secondary); }
+    .actions { margin-top: 22px; display: grid; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-wallet { background: #121212; color: #FFFFFF; }
+    .btn-primary { background: var(--brand-red); color: #FFFFFF; }
+    .btn-secondary { background: var(--bg-subtle); color: var(--ink-primary); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="scan-shell">
+    <img src="/assets/logo.svg" alt="شعار مطعم عافيتوز" class="scan-logo">
+
+    <section id="loadingView">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>جاري التحقق من بطاقتك...</h1>
+      <p>أهلاً بك في مطعم عافيتوز</p>
+    </section>
+
+    <section id="waitingView" class="hidden">
+      <div class="pulse-ring" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+      </div>
+      <h1>تم مسح الاستاند بنجاح!</h1>
+      <p>بانتظار تأكيد الكاشير لاحتساب ختمك فوراً...</p>
+      <div class="actions">
+        <a id="waitingCardBtn" href="/card" class="btn btn-secondary hidden">عرض بطاقتي الحالية فقط</a>
+      </div>
+    </section>
+
+    <section id="walletView" class="hidden">
+      <div class="ok-ring" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h1 id="walletTitle">تم احتساب ختمك!</h1>
+      <p id="walletMsg">جاري فتح المحفظة لإضافة بطاقة عافيتوز...</p>
+      <div class="actions">
+        <a id="walletGoBtn" href="#" class="btn btn-wallet">إضافة إلى المحفظة الآن</a>
+        <a id="walletCardBtn" href="/card" class="btn btn-secondary">عرض البطاقة هنا</a>
+      </div>
+    </section>
+
+    <section id="infoView" class="hidden">
+      <h1 id="infoTitle">لم يتم تأكيد الختم</h1>
+      <p id="infoMsg">اطلب من الكاشير تفعيل الاستاند ثم امسح الكود مجدداً.</p>
+      <div class="actions">
+        <button id="retryScanBtn" type="button" class="btn btn-primary">إعادة المحاولة</button>
+        <a id="infoCardBtn" href="/card" class="btn btn-secondary hidden">عرض بطاقتي الحالية</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const STORAGE_ID = 'afiyetuz_card_id';
+      const STORAGE_SNAP = 'afiyetuz_card_snapshot';
+      let pollTimer = null;
+
+      function showOnly(id) {
+        ['loadingView', 'waitingView', 'walletView', 'infoView'].forEach((v) => {
+          document.getElementById(v).classList.toggle('hidden', v !== id);
+        });
+      }
+
+      function handleStamped(data) {
+        clearInterval(pollTimer);
+        const c = data.customer;
+        const reqStamps = (data.settings && data.settings.stampsRequired) || 5;
+        try {
+          localStorage.setItem(STORAGE_ID, c.id);
+          localStorage.setItem(STORAGE_SNAP, JSON.stringify({ customer: c, settings: data.settings, cachedAt: Date.now() }));
+        } catch {}
+
+        const flags = new URLSearchParams();
+        flags.set('id', c.id);
+        flags.set('stamped', '1');
+        if (data.isNewCustomer) flags.set('welcome', '1');
+        if (data.unlockedReward) flags.set('reward', '1');
+        if (data.bankedExtra) flags.set('banked', '1');
+        if (data.walletAlreadyAdded) flags.set('synced', '1');
+        const cardUrl = '/card?' + flags.toString();
+
+        const openApple = data.platform === 'ios' && data.appleWalletReady && data.applePassUrl && !data.walletAlreadyAdded;
+        const openGoogle = data.platform === 'android' && data.googleWalletReady && data.googleWalletUrl && !data.walletAlreadyAdded;
+
+        if (openApple || openGoogle) {
+          const target = openApple ? data.applePassUrl : data.googleWalletUrl;
+          document.getElementById('walletTitle').textContent = `تم تسجيل ختمك (${c.stamps} / ${reqStamps})!`;
+          document.getElementById('walletMsg').textContent = openApple
+            ? 'جاري فتح Apple Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.'
+            : 'جاري فتح Google Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.';
+          document.getElementById('walletGoBtn').textContent = openApple ? 'إضافة إلى Apple Wallet' : 'إضافة إلى Google Wallet';
+          document.getElementById('walletGoBtn').href = target;
+          document.getElementById('walletCardBtn').href = cardUrl;
+          showOnly('walletView');
+          window.location.href = target;
+          return;
+        }
+        window.location.replace(cardUrl);
+      }
+
+      function showInfo(title, msg) {
+        clearInterval(pollTimer);
+        document.getElementById('infoTitle').textContent = title;
+        document.getElementById('infoMsg').textContent = msg;
+        const savedId = localStorage.getItem(STORAGE_ID);
+        if (savedId) {
+          const btn = document.getElementById('infoCardBtn');
+          btn.href = '/card?id=' + encodeURIComponent(savedId);
+          btn.classList.remove('hidden');
+        }
+        showOnly('infoView');
+      }
+
+      async function startScan() {
+        showOnly('loadingView');
+        const existingCardId = localStorage.getItem(STORAGE_ID) || '';
+
+        try {
+          const res = await fetch('/api/stand/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ existingCardId }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            showInfo('تعذّر تسجيل الختم', data.message || 'حاول مجدداً عند الكاشير.');
+            return;
+          }
+
+          if (data.status === 'stamped') {
+            handleStamped(data);
+            return;
+          }
+
+          if (data.status === 'cooldown' && data.customer) {
+            window.location.replace(`/card?id=${encodeURIComponent(data.customer.id)}&cooldown=1`);
+            return;
+          }
+
+          if (data.status === 'pending_approval' && data.requestId) {
+            if (existingCardId) {
+              const btn = document.getElementById('waitingCardBtn');
+              btn.href = '/card?id=' + encodeURIComponent(existingCardId);
+              btn.classList.remove('hidden');
+            }
+            showOnly('waitingView');
+
+            pollTimer = setInterval(async () => {
+              try {
+                const pr = await fetch(`/api/stand/request/${encodeURIComponent(data.requestId)}`, { cache: 'no-store' });
+                const pd = await pr.json();
+                if (pd.status === 'stamped') {
+                  handleStamped(pd);
+                } else if (pd.status === 'rejected') {
+                  showInfo('لم يتم اعتماد الختم', 'تأكد من تأكيد الطلب مع الكاشير أولاً.');
+                } else if (pd.status === 'expired' || !pr.ok) {
+                  showInfo('انتهت مهلة الانتظار', 'أخبر الكاشير ثم اضغط «إعادة المحاولة».');
+                }
+              } catch {}
+            }, 900);
+          }
+        } catch {
+          showInfo('تعذّر الاتصال بالإنترنت', 'تأكد من توفر الإنترنت على جوالك ثم أعد المحاولة.');
+        }
+      }
+
+      document.getElementById('retryScanBtn').addEventListener('click', startScan);
+      startScan();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+'use strict';
+
+const CACHE_NAME = 'afiyetuz-loyalty-v2';
+const PRECACHE_URLS = [
+  '/card',
+  '/manifest.webmanifest',
+  '/css/tokens.css',
+  '/css/card.css',
+  '/js/card.js',
+  '/assets/logo.svg',
+  '/assets/logo.png',
+  '/assets/icon-192.png',
+  '/assets/apple-touch-icon.png',
+  '/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-latin-600-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic-latin-700-normal.woff2',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache dynamic API/claim/cashier endpoints
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/claim') || url.pathname === '/' || url.pathname.startsWith('/cashier')) {
+    return;
+  }
+
+  // Normalize /card?id=... to /card for offline shell match
+  const cacheKey = url.pathname === '/card' ? '/card' : req;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(cacheKey))
+  );
+});

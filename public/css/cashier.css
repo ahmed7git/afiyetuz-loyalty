@@ -1,0 +1,787 @@
+/* Hallmark · v2.0.0 · custom (Afiyetuz Mobile-First Cashier App) · scope: app */
+/* Critique: Thumb-friendly mobile cashier workspace for one-handed phone operation with PIN lock, One-Time QR stage, and live camera scanner. */
+
+body.cashier-page {
+  min-height: 100dvh;
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+}
+
+/* PIN Lock Screen */
+.pin-gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px;
+  background-color: var(--bg-page);
+  background-image: radial-gradient(circle at 50% 0%, rgba(233, 66, 50, 0.08), transparent 55%);
+}
+
+.pin-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 26px;
+  padding: 30px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.pin-logo {
+  width: 96px;
+  margin: 0 auto 14px;
+}
+
+.pin-title {
+  margin: 0 0 6px;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.pin-sub {
+  margin: 0 0 22px;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.pin-input {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-page);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-align: center;
+  direction: ltr;
+  margin-bottom: 14px;
+}
+
+.pin-input:focus {
+  border-color: var(--brand-red);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(233, 66, 50, 0.14);
+}
+
+.pin-error {
+  margin: 0 0 12px;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Mobile Header */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+}
+
+.app-header-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  width: 34px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.brand-sub {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.wallet-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.mini-badge.is-ready {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: rgba(29, 122, 76, 0.25);
+}
+
+/* Main Mobile Container */
+.app-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+
+.view-section {
+  display: none;
+}
+
+.view-section.is-active {
+  display: grid;
+  gap: 14px;
+}
+
+/* Stats Row */
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px;
+  text-align: center;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.stat-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value.is-brand { color: var(--brand-red); }
+.stat-value.is-gold { color: var(--gold); }
+
+/* Surface Panel */
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.panel-title {
+  margin: 0 0 4px;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+
+.panel-sub {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-block { width: 100%; }
+
+.btn-xl {
+  padding: 17px 22px;
+  font-size: 1.08rem;
+  border-radius: 16px;
+}
+
+.btn-sm {
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  border-radius: 11px;
+}
+
+.btn-primary {
+  background: var(--brand-red);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(233, 66, 50, 0.24);
+}
+
+.btn-primary:hover { background: var(--brand-red-dark); }
+
+.btn-dark {
+  background: var(--bg-espresso);
+  color: var(--ink-on-dark);
+}
+
+.btn-secondary {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.btn-gold {
+  background: var(--gold);
+  color: #FFFFFF;
+}
+
+.btn-whatsapp {
+  background: var(--success);
+  color: #FFFFFF;
+}
+
+.btn-whatsapp:hover {
+  background: #16623C;
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--danger);
+}
+
+/* QR Stage on Cashier Phone */
+.qr-stage {
+  text-align: center;
+  padding: 20px 14px;
+  border-radius: 18px;
+  background: var(--bg-page);
+  border: 1px dashed var(--border-strong);
+}
+
+.qr-frame {
+  width: min(275px, 76vw);
+  height: min(275px, 76vw);
+  margin: 0 auto 14px;
+  padding: 12px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  border: 2.5px solid var(--brand-red);
+  box-shadow: var(--shadow-md);
+}
+
+.qr-frame svg,
+.qr-frame img {
+  width: 100%;
+  height: 100%;
+}
+
+.countdown-bar {
+  max-width: 280px;
+  margin: 0 auto 14px;
+}
+
+.countdown-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: 6px;
+}
+
+.track {
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--brand-terracotta), var(--brand-red));
+  transform-origin: right center;
+  transition: transform 0.9s linear;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Post-Scan Instant Card */
+.scan-alert {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--success-soft);
+  border: 1px solid rgba(29, 122, 76, 0.28);
+}
+
+.scan-alert.is-reward {
+  background: var(--gold-soft);
+  border-color: rgba(200, 138, 30, 0.42);
+}
+
+.scan-alert-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.scan-alert-meta {
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+  margin-bottom: 12px;
+}
+
+/* Inputs */
+.input,
+.select {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.96rem;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--brand-red);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(233, 66, 50, 0.12);
+}
+
+.form-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Camera Scanner View */
+.camera-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--bg-espresso);
+  display: grid;
+  place-items: center;
+}
+
+.camera-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-reticle {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  box-shadow: 0 0 0 9999px rgba(33, 19, 15, 0.42);
+  pointer-events: none;
+}
+
+.camera-placeholder {
+  color: var(--ink-on-dark-muted);
+  padding: 20px;
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+/* Stamp Dots */
+.mini-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.mini-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.mini-dot.is-filled { background: var(--brand-red); }
+.mini-dot.is-gold { background: var(--gold); }
+
+/* Mobile Customer Cards List */
+.customer-list {
+  display: grid;
+  gap: 10px;
+}
+
+.customer-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.customer-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.serial-tag {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--brand-red-dark);
+  direction: ltr;
+}
+
+.customer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.filter-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.pill-btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-btn.is-active {
+  background: var(--bg-espresso);
+  color: var(--ink-on-dark);
+  border-color: var(--bg-espresso);
+}
+
+/* Wallet Status Checklist */
+.wallet-status-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 6px;
+}
+
+.wallet-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.wallet-missing {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  direction: ltr;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Bottom Navigation Bar (Native Mobile Feel) */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border-subtle);
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+}
+
+.bottom-nav-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 4px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.nav-btn.is-active {
+  color: var(--brand-red);
+  background: var(--brand-red-soft);
+}
+
+/* Modal & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(30, 20, 16, 0.56);
+  display: grid;
+  place-items: end center;
+  padding: 14px;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 460px;
+  background: var(--bg-surface);
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: var(--shadow-pass);
+}
+
+.toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 11px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-espresso);
+  color: var(--ink-on-dark);
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.hidden { display: none !important; }
+
+/* Stand Mode Segmented Switch */
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.mode-btn {
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.mode-btn.is-active {
+  background: var(--bg-espresso);
+  color: var(--ink-on-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Armed Stand Active Banner */
+.stand-armed-box {
+  padding: 20px 16px;
+  border-radius: 18px;
+  background: var(--success-soft);
+  border: 2px solid rgba(29, 122, 76, 0.35);
+  text-align: center;
+}
+
+.stand-armed-title {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--success);
+}
+
+.stand-auto-box {
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--bg-page);
+  border: 1.5px solid var(--border-strong);
+  text-align: center;
+}
+
+/* Pending Scan Approval Alert */
+.pending-list {
+  display: grid;
+  gap: 10px;
+}
+
+.pending-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--brand-red-soft);
+  border: 2px solid var(--brand-red);
+  box-shadow: var(--shadow-md);
+}
+
+.pending-title {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--brand-red-dark);
+}
+
+.pending-meta {
+  margin: 0 0 12px;
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+/* Printable Countertop Stand Poster */
+.stand-poster {
+  max-width: 440px;
+  margin: 0 auto 14px;
+  background: #FFFFFF;
+  border: 2.5px solid var(--brand-terracotta);
+  border-radius: 26px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.stand-poster-logo {
+  width: 118px;
+  margin: 0 auto 10px;
+}
+
+.stand-poster-title {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.stand-poster-offer {
+  display: inline-block;
+  margin: 0 auto 18px;
+  padding: 7px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-red);
+  color: #FFFFFF;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.stand-poster-qr {
+  width: 230px;
+  height: 230px;
+  margin: 0 auto 14px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--bg-page);
+  border: 1.5px solid var(--border-strong);
+}
+
+.stand-poster-qr svg,
+.stand-poster-qr img {
+  width: 100%;
+  height: 100%;
+}
+
+.stand-poster-foot {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+@media print {
+  body.cashier-page {
+    background: #FFFFFF;
+    padding: 0;
+  }
+  .app-header,
+  .bottom-nav,
+  .no-print,
+  .toast,
+  .modal-backdrop,
+  .pin-gate {
+    display: none !important;
+  }
+  .view-section {
+    display: none !important;
+  }
+  #view-settings {
+    display: block !important;
+  }
+  .app-shell {
+    max-width: none;
+    padding: 0;
+  }
+  .stand-poster {
+    box-shadow: none;
+    max-width: 100%;
+    border-width: 3px;
+  }
+}

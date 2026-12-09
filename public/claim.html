@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E94232">
+  <title>جاري إضافة الختم للمحفظة — عافيتوز</title>
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <style>
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background-color: var(--bg-page);
+    }
+    .claim-shell {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+    .claim-logo { width: 104px; margin: 0 auto 18px; }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      margin: 8px auto 18px;
+      border-radius: 50%;
+      border: 3.5px solid var(--border-subtle);
+      border-top-color: var(--brand-red);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { margin: 0 0 8px; font-size: 1.32rem; font-weight: 700; }
+    p { margin: 0; font-size: 0.94rem; color: var(--ink-secondary); }
+    .wallet-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      display: grid;
+      place-items: center;
+    }
+    .error-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: var(--danger-soft);
+      color: var(--danger);
+      display: grid;
+      place-items: center;
+    }
+    .claim-actions { margin-top: 22px; display: grid; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-wallet { background: #141414; color: #FFFFFF; }
+    .btn-primary { background: var(--brand-red); color: #FFFFFF; }
+    .btn-secondary { background: var(--bg-subtle); color: var(--ink-primary); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="claim-shell">
+    <img src="/assets/logo.svg" alt="شعار مطعم عافيتوز" class="claim-logo">
+
+    <section id="loadingState">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>جاري تسجيل ختمك...</h1>
+      <p>لحظة واحدة ويتم تجهيز بطاقة محفظة عافيتوز</p>
+    </section>
+
+    <section id="walletHandoffState" class="hidden">
+      <div class="wallet-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h1 id="handoffTitle">تم تسجيل ختمك!</h1>
+      <p id="handoffMsg">جاري فتح المحفظة لإضافة بطاقة ولاء عافيتوز...</p>
+      <div class="claim-actions">
+        <a id="handoffWalletBtn" href="#" class="btn btn-wallet">إضافة إلى المحفظة الآن</a>
+        <a id="handoffCardBtn" href="/card" class="btn btn-secondary">عرض البطاقة هنا</a>
+      </div>
+    </section>
+
+    <section id="errorState" class="hidden" role="alert">
+      <div class="error-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </div>
+      <h1 id="errorTitle">تعذّر تسجيل الختم</h1>
+      <p id="errorMessage">انتهت صلاحية الكود أو تم استخدامه مسبقاً.</p>
+      <div class="claim-actions">
+        <a id="openSavedCardBtn" href="/card" class="btn btn-primary hidden">فتح بطاقتي الحالية</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (async function () {
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('t') || '').trim();
+      const STORAGE_ID = 'afiyetuz_card_id';
+      const STORAGE_SNAP = 'afiyetuz_card_snapshot';
+
+      function showError(title, msg) {
+        document.getElementById('loadingState').classList.add('hidden');
+        document.getElementById('errorState').classList.remove('hidden');
+        document.getElementById('errorTitle').textContent = title;
+        document.getElementById('errorMessage').textContent = msg;
+        const savedId = localStorage.getItem(STORAGE_ID);
+        if (savedId) {
+          const btn = document.getElementById('openSavedCardBtn');
+          btn.href = '/card?id=' + encodeURIComponent(savedId);
+          btn.classList.remove('hidden');
+        }
+      }
+
+      if (!token) {
+        const savedId = localStorage.getItem(STORAGE_ID);
+        if (savedId) {
+          window.location.replace('/card?id=' + encodeURIComponent(savedId));
+          return;
+        }
+        showError('كود غير مكتمل', 'امسح كود الختم المعروض على جوال الكاشير للحصول على بطاقتك.');
+        return;
+      }
+
+      const existingCardId = localStorage.getItem(STORAGE_ID) || '';
+      try {
+        const res = await fetch('/api/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, existingCardId }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showError('الكود غير متاح', data.message || 'اطلب من الكاشير إصدار كود ختم جديد.');
+          return;
+        }
+
+        const c = data.customer;
+        const reqStamps = (data.settings && data.settings.stampsRequired) || 5;
+        try {
+          localStorage.setItem(STORAGE_ID, c.id);
+          localStorage.setItem(STORAGE_SNAP, JSON.stringify({
+            customer: c,
+            settings: data.settings,
+            cachedAt: Date.now(),
+          }));
+        } catch {}
+
+        const flags = new URLSearchParams();
+        flags.set('id', c.id);
+        if (!data.alreadyClaimedByYou) flags.set('stamped', '1');
+        if (data.isNewCustomer) flags.set('welcome', '1');
+        if (data.unlockedReward) flags.set('reward', '1');
+        if (data.bankedExtra) flags.set('banked', '1');
+        if (data.walletAlreadyAdded) flags.set('synced', '1');
+        const cardUrl = '/card?' + flags.toString();
+
+        // Directly trigger native Apple Wallet / Google Wallet permission sheet right after scanning!
+        const shouldOpenApple = data.platform === 'ios' && data.appleWalletReady && data.applePassUrl && !data.walletAlreadyAdded;
+        const shouldOpenGoogle = data.platform === 'android' && data.googleWalletReady && data.googleWalletUrl && !data.walletAlreadyAdded;
+
+        if (shouldOpenApple || shouldOpenGoogle) {
+          const targetWalletUrl = shouldOpenApple ? data.applePassUrl : data.googleWalletUrl;
+          const walletLabel = shouldOpenApple ? 'إضافة إلى Apple Wallet' : 'إضافة إلى Google Wallet';
+          document.getElementById('loadingState').classList.add('hidden');
+          document.getElementById('walletHandoffState').classList.remove('hidden');
+          document.getElementById('handoffTitle').textContent = `تم تسجيل ختمك (${c.stamps} / ${reqStamps})!`;
+          document.getElementById('handoffMsg').textContent = shouldOpenApple
+            ? 'جاري فتح محفظة Apple Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.'
+            : 'جاري فتح محفظة Google Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.';
+          document.getElementById('handoffWalletBtn').textContent = walletLabel;
+          document.getElementById('handoffWalletBtn').href = targetWalletUrl;
+          document.getElementById('handoffCardBtn').href = cardUrl;
+
+          // Trigger native OS wallet prompt immediately!
+          window.location.href = targetWalletUrl;
+          return;
+        }
+
+        window.location.replace(cardUrl);
+      } catch (err) {
+        showError('تعذّر الاتصال بالإنترنت', 'تأكد من توفر الإنترنت على جوالك ثم امسح الكود مجدداً.');
+      }
+    })();
+  </script>
+</body>
+</html>
