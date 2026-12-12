@@ -36,6 +36,21 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.IP || process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
+
+function resolveBasePath() {
+  const raw = (process.env.BASE_PATH || '').trim();
+  if (raw) return '/' + raw.replace(/^\/+|\/+$/g, '');
+  const pub = (process.env.PUBLIC_URL || '').trim();
+  if (pub) {
+    try {
+      const p = new URL(pub).pathname.replace(/\/+$/g, '');
+      if (p && p !== '/') return p;
+    } catch {}
+  }
+  return '';
+}
+const BASE_PATH = resolveBasePath();
+const COOKIE_PATH = BASE_PATH || '/';
 const BACKUPS_DIR = path.join(DATA_DIR, 'backups');
 const DB_PATH = path.join(DATA_DIR, 'loyalty.json');
 
@@ -442,8 +457,8 @@ function executeCustomerStamp({ existingCardId, plat, publicBaseUrl, source = 's
     platform: plat.platform,
     appleWalletReady: appleReady,
     googleWalletReady: googleReady,
-    applePassUrl: appleReady ? `/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
-    googleWalletUrl: googleReady ? `/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
+    applePassUrl: appleReady ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
+    googleWalletUrl: googleReady ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
     walletAlreadyAdded: (plat.platform === 'ios' && customer.appleWalletAdded) ||
       (plat.platform === 'android' && customer.googleWalletAdded),
     customer: sanitizeCustomer(customer),
@@ -553,6 +568,24 @@ function readJsonBody(req) {
   });
 }
 
+function rewriteTextForBasePath(text, ext) {
+  if (!BASE_PATH) return text;
+  if (ext === '.css') {
+    return text.replace(/url\(\s*(['"]?)\/(fonts|assets)\//g, `url($1${BASE_PATH}/$2/`);
+  }
+  if (ext === '.webmanifest') {
+    return text.replace(/("\s*:\s*")\/(card|cashier|assets\/)/g, `$1${BASE_PATH}/$2`);
+  }
+  if (ext === '.html' || ext === '.js') {
+    let out = text
+      .replace(/(href|src|action)=("|')\/(css|js|assets|fonts|api|card|scan|claim|cashier|manifest|sw\.js)/g, `$1=$2${BASE_PATH}/$3`)
+      .replace(/(['"`])\/(api|card|scan|claim|cashier|assets|fonts|css|js|sw\.js|manifest)/g, `$1${BASE_PATH}/$2`)
+      .replace(/window\.location\.origin\}\/card/g, `window.location.origin}${BASE_PATH}/card`);
+    return out;
+  }
+  return text;
+}
+
 function serveFile(res, filePath) {
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -564,6 +597,15 @@ function serveFile(res, filePath) {
   const cacheHeader = (ext === '.png' || ext === '.svg' || ext === '.woff2')
     ? 'public, max-age=86400'
     : 'no-cache';
+
+  if (BASE_PATH && ['.html', '.css', '.js', '.webmanifest'].includes(ext) && path.basename(filePath) !== 'jsQR.js') {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const rewritten = rewriteTextForBasePath(raw, ext);
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': cacheHeader });
+    res.end(rewritten);
+    return;
+  }
+
   res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': cacheHeader });
   fs.createReadStream(filePath).pipe(res);
 }
@@ -574,7 +616,14 @@ function serveFile(res, filePath) {
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = parsedUrl.pathname;
+    let pathname = parsedUrl.pathname;
+    if (BASE_PATH) {
+      if (pathname === BASE_PATH) {
+        pathname = '/';
+      } else if (pathname.startsWith(BASE_PATH + '/')) {
+        pathname = pathname.slice(BASE_PATH.length) || '/';
+      }
+    }
     const method = req.method.toUpperCase();
     const publicBaseUrl = getPublicBaseUrl(req);
     const isHttps = publicBaseUrl.startsWith('https://');
@@ -595,7 +644,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { ok: false, message: 'رمز الكاشير غير صحيح' });
       }
       const sid = createSession();
-      const cookie = `afiyetuz_cashier_session=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${isHttps ? '; Secure' : ''}`;
+      const cookie = `afiyetuz_cashier_session=${sid}; Path=${COOKIE_PATH}; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${isHttps ? '; Secure' : ''}`;
       return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie });
     }
 
@@ -603,7 +652,7 @@ const server = http.createServer(async (req, res) => {
       const cookies = parseCookies(req);
       if (cookies.afiyetuz_cashier_session) activeSessions.delete(cookies.afiyetuz_cashier_session);
       return sendJson(res, 200, { ok: true }, {
-        'Set-Cookie': 'afiyetuz_cashier_session=; Path=/; HttpOnly; Max-Age=0',
+        'Set-Cookie': `afiyetuz_cashier_session=; Path=${COOKIE_PATH}; HttpOnly; Max-Age=0`,
       });
     }
 
@@ -871,8 +920,8 @@ const server = http.createServer(async (req, res) => {
         platform: plat.platform,
         appleWalletReady: appleStatus.ready,
         googleWalletReady: googleStatus.ready,
-        applePassUrl: appleStatus.ready ? `/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
-        googleWalletUrl: googleStatus.ready ? `/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
+        applePassUrl: appleStatus.ready ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
+        googleWalletUrl: googleStatus.ready ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
         qrSvg: qr.svg,
         qrDataUrl: qr.dataUrl,
       });
