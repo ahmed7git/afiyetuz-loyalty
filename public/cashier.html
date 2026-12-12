@@ -14,16 +14,18 @@
   <link rel="stylesheet" href="/css/cashier.css">
 </head>
 <body class="cashier-page">
-  <!-- PIN Lock Gate -->
+  <!-- Cashier Login Gate (Username + PIN per Cashier / Branch) -->
   <section id="pinGate" class="pin-gate">
     <div class="pin-card">
       <img src="/assets/logo.svg" alt="شعار عافيتوز" class="pin-logo">
       <h1 class="pin-title">كاشير مطعم عافيتوز</h1>
-      <p class="pin-sub">أدخل رمز الكاشير للدخول (الافتراضي: 1234)</p>
-      <form id="pinForm">
+      <p class="pin-sub">أدخل حساب الكاشير الخاص بفرعك (الافتراضي: cashier1 / 1234)</p>
+      <form id="pinForm" class="form-stack">
+        <input id="usernameInput" type="text" class="input" dir="ltr" value="cashier1" placeholder="اسم المستخدم (مثل cashier1)" autocomplete="username" required>
         <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" class="pin-input" placeholder="••••" required>
         <p id="pinError" class="pin-error hidden"></p>
         <button type="submit" class="btn btn-primary btn-block btn-xl">دخول الكاشير</button>
+        <a href="/admin" class="btn btn-secondary btn-block">دخول لوحة الإدارة (الأدمن)</a>
       </form>
     </div>
   </section>
@@ -36,10 +38,11 @@
           <img src="/assets/logo.svg" alt="شعار عافيتوز" class="brand-logo">
           <div>
             <h1 id="headerBrandName" class="brand-title">كاشير عافيتوز</h1>
-            <p class="brand-sub">استاند كود واحد + محفظة العميل</p>
+            <p id="headerBranchInfo" class="brand-sub">الفرع الرئيسي</p>
           </div>
         </div>
         <div class="wallet-pills">
+          <a id="adminShortcutBtn" href="/admin" class="btn btn-dark btn-sm hidden">لوحة الإدارة</a>
           <span id="applePill" class="mini-badge">Apple</span>
           <span id="googlePill" class="mini-badge">Google</span>
         </div>
@@ -203,7 +206,7 @@
               <button type="button" class="pill-btn" data-filter="ready">جاهز للمكافأة</button>
               <button type="button" class="pill-btn" data-filter="unnamed">بدون اسم</button>
             </div>
-            <a href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel</a>
+            <a id="exportCsvBtn" href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel</a>
           </div>
         </div>
 
@@ -261,36 +264,13 @@
           </div>
         </div>
 
-        <!-- Settings Form -->
+        <!-- Settings & Logout -->
         <div class="panel no-print">
-          <h2 class="panel-title">إعدادات المطعم والاستاند</h2>
-          <form id="settingsForm" class="form-stack" style="margin-top:12px;">
-            <div class="field">
-              <label for="setRestName" class="field-label">اسم المطعم</label>
-              <input id="setRestName" type="text" class="input" required>
-            </div>
-            <div class="field">
-              <label for="setStampsReq" class="field-label">عدد الأختام المطلوبة للمكافأة</label>
-              <input id="setStampsReq" type="number" min="2" max="12" class="input" required>
-            </div>
-            <div class="field">
-              <label for="setRewardTitle" class="field-label">عنوان المكافأة</label>
-              <input id="setRewardTitle" type="text" class="input" required>
-            </div>
-            <div class="field">
-              <label for="setCooldownHrs" class="field-label">الفاصل الزمني في الوضع التلقائي (ساعة بين كل ختم لنفس الجوال)</label>
-              <input id="setCooldownHrs" type="number" min="0" max="168" class="input" required>
-            </div>
-            <div class="field">
-              <label for="setNewPin" class="field-label">تغيير رمز الكاشير (اتركه فارغاً للإبقاء على الحالي)</label>
-              <input id="setNewPin" type="password" inputmode="numeric" class="input" dir="ltr" placeholder="رمز جديد من 4 أرقام أو أكثر">
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">حفظ الإعدادات</button>
-          </form>
-
-          <div style="display:flex; gap:8px; margin-top:12px;">
-            <button id="backupBtn" type="button" class="btn btn-secondary" style="flex:1;">نسخة احتياطية</button>
-            <button id="logoutBtn" type="button" class="btn btn-danger-ghost" style="flex:1;">قفل الكاشير (خروج)</button>
+          <h2 class="panel-title">حسابك وحالة النظام</h2>
+          <p id="cashierSessionSummary" class="panel-sub" style="margin-top:4px;"></p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <a id="settingsAdminLink" href="/admin" class="btn btn-dark hidden" style="flex:1;">فتح لوحة الإدارة المتقدمة</a>
+            <button id="logoutBtn" type="button" class="btn btn-danger-ghost" style="flex:1; border:1px solid var(--border-strong);">تسجيل الخروج</button>
           </div>
         </div>
       </section>

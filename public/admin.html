@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة الإدارة — نظام ولاء عافيتوز AFIYETUZ</title>
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin-page">
+  <!-- Admin Login Gate -->
+  <section id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <img src="/assets/logo.svg" alt="شعار عافيتوز" class="auth-logo">
+      <h1 class="auth-title">إدارة فروع عافيتوز</h1>
+      <p class="auth-sub">سجّل الدخول بحساب المدير العام أو مدير الفرع</p>
+      <form id="loginForm" class="form-grid">
+        <div class="field">
+          <label for="loginUsername" class="field-label">اسم المستخدم</label>
+          <input id="loginUsername" type="text" class="input" dir="ltr" value="admin" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="loginPin" class="field-label">الرمز السري (PIN)</label>
+          <input id="loginPin" type="password" inputmode="numeric" class="input" dir="ltr" placeholder="••••" autocomplete="current-password" required>
+        </div>
+        <p id="loginError" class="auth-error hidden"></p>
+        <button type="submit" class="btn btn-primary btn-block">دخول لوحة الإدارة</button>
+        <a href="/cashier" class="btn btn-secondary btn-block">الانتقال إلى تطبيق الكاشير</a>
+      </form>
+    </div>
+  </section>
+
+  <!-- Main Admin Shell -->
+  <div id="adminShell" class="admin-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="/assets/logo.svg" alt="شعار عافيتوز" class="sidebar-logo">
+        <div>
+          <h2 id="sideRestName" class="sidebar-title">إدارة عافيتوز</h2>
+          <p id="sideUserBadge" class="sidebar-role">المدير العام</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="أقسام الإدارة">
+        <button type="button" class="side-link is-active" data-view="overview">نظرة عامة والمراقبة</button>
+        <button type="button" class="side-link" data-view="branches">الفروع وإشعارات GPS</button>
+        <button type="button" class="side-link" data-view="staff">الكاشيرات والصلاحيات</button>
+        <button type="button" class="side-link" data-view="audit">سجل الرقابة الحي</button>
+        <button type="button" class="side-link" data-view="customers">العملاء الموحدون</button>
+        <button type="button" class="side-link" data-view="settings">الباركود الموحد والإعدادات</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/cashier" class="side-action">فتح شاشة الكاشير</a>
+        <button id="logoutBtn" type="button" class="side-action">تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="main-header">
+        <h1 id="viewTitle" class="page-heading">نظرة عامة ومراقبة الفروع</h1>
+        <div class="health-pills">
+          <span id="dbEngineChip" class="chip">MySQL</span>
+          <span id="dailyRuleChip" class="chip is-ok">مسحة واحدة يومياً</span>
+          <span id="googleWalletChip" class="chip">Google Wallet</span>
+          <span id="appleWalletChip" class="chip">Apple Wallet</span>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- VIEW 1: OVERVIEW & CASHIER MONITORING -->
+        <section id="view-overview" class="admin-view is-active">
+          <div class="kpi-grid">
+            <div class="kpi-tile">
+              <span class="kpi-label">أختام اليوم (كل الفروع)</span>
+              <span id="kpiToday" class="kpi-value is-red">0</span>
+            </div>
+            <div class="kpi-tile">
+              <span class="kpi-label">إجمالي العملاء الموحدين</span>
+              <span id="kpiCustomers" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-tile">
+              <span class="kpi-label">وجبات مجانية جاهزة</span>
+              <span id="kpiReady" class="kpi-value is-gold">0</span>
+            </div>
+            <div class="kpi-tile">
+              <span class="kpi-label">إجمالي المكافآت المصروفة</span>
+              <span id="kpiRedeemed" class="kpi-value is-green">0</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">أداء فروع عافيتوز</h2>
+                <p class="panel-sub">مقارنة حية بين جميع الفروع وعدد الكاشيرات النشطين</p>
+              </div>
+              <button id="refreshOverviewBtn" type="button" class="btn btn-secondary btn-sm">تحديث البيانات</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الفرع</th>
+                    <th>المدينة</th>
+                    <th>الكاشيرات</th>
+                    <th>أختام اليوم</th>
+                    <th>إجمالي الأختام</th>
+                    <th>مكافآت مصروفة</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="branchPerfBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">مراقبة أداء كل كاشير</h2>
+                <p class="panel-sub">متابعة دقيقة للمسحات المعتمدة، الأختام اليدوية، والمكافآت المصروفة لكل كاشير</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الكاشير</th>
+                    <th>الفرع</th>
+                    <th>الدور</th>
+                    <th>أختام اليوم</th>
+                    <th>مسح معتمد</th>
+                    <th>ختم يدوي</th>
+                    <th>صرف وجبة</th>
+                    <th>آخر نشاط</th>
+                  </tr>
+                </thead>
+                <tbody id="cashierPerfBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: BRANCHES & PROXIMITY NOTIFICATIONS -->
+        <section id="view-branches" class="admin-view">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">فروع مطعم عافيتوز ومواقع إشعارات المحفظة (GPS)</h2>
+                <p class="panel-sub">أضف إحداثيات كل فرع ليصل إشعار تلقائي لعملاء المحفظة عند مرورهم بجانب أي فرع!</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="syncWalletLocsBtn" type="button" class="btn btn-secondary btn-sm">تحديث مواقع الفروع على المحافظ</button>
+                <button id="addBranchBtn" type="button" class="btn btn-primary btn-sm">+ إضافة فرع جديد</button>
+              </div>
+            </div>
+            <div id="branchesGrid" class="branches-grid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: STAFF & GRANULAR RBAC PERMISSIONS -->
+        <section id="view-staff" class="admin-view">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">إدارة الكاشيرات وتوزيع الصلاحيات</h2>
+                <p class="panel-sub">لكل كاشير حساب مستقل وفرع محدد وصلاحيات مخصّصة تُراقَب بالكامل في سجل الرقابة</p>
+              </div>
+              <button id="addStaffBtn" type="button" class="btn btn-primary btn-sm">+ إضافة كاشير / مدير</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th>المستخدم</th>
+                    <th>الدور</th>
+                    <th>الفرع</th>
+                    <th>الصلاحيات الممنوحة</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="staffTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: AUDIT LOG -->
+        <section id="view-audit" class="admin-view">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">سجل الرقابة والمراقبة الحية</h2>
+                <p class="panel-sub">كل عملية ختم أو صرف أو تعديل مسجلة بالوقت واسم الكاشير والفرع</p>
+              </div>
+            </div>
+            <div class="filters-bar">
+              <select id="auditBranchFilter" class="select"><option value="">كل الفروع</option></select>
+              <select id="auditActorFilter" class="select"><option value="">كل الكاشيرات</option></select>
+              <select id="auditActionFilter" class="select">
+                <option value="">كل العمليات</option>
+                <option value="stand_approved">اعتماد مسح استاند</option>
+                <option value="stand_stamp">مسح تلقائي</option>
+                <option value="manual_stamp">ختم يدوي</option>
+                <option value="redeem">صرف وجبة مجانية</option>
+                <option value="stand_rejected">رفض محاولة مسح</option>
+                <option value="edit_customer">تعديل عميل</option>
+                <option value="delete_customer">حذف عميل</option>
+                <option value="login">تسجيل دخول</option>
+              </select>
+              <button id="applyAuditFilterBtn" type="button" class="btn btn-dark" style="flex:0 0 auto;">تصفية</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الوقت</th>
+                    <th>العملية</th>
+                    <th>المنفّذ (الكاشير)</th>
+                    <th>الفرع</th>
+                    <th>العميل</th>
+                    <th>الرصيد بعد</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: UNIFIED CUSTOMERS -->
+        <section id="view-customers" class="admin-view">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">سجل العملاء الموحد عبر جميع الفروع</h2>
+                <p class="panel-sub">بطاقة العميل تجمع أختامه من أي فرع من فروع عافيتوز</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input id="adminCustSearch" type="search" class="input" style="width:240px;" placeholder="بحث بالاسم أو الجوال أو AF-1001...">
+                <a href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel (CSV)</a>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>رقم البطاقة</th>
+                    <th>الاسم</th>
+                    <th>الجوال</th>
+                    <th>الأختام</th>
+                    <th>الزيارات</th>
+                    <th>مكافآت مصروفة</th>
+                    <th>الجهاز</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="adminCustomersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: UNIFIED BARCODE PRINT & SETTINGS -->
+        <section id="view-settings" class="admin-view">
+          <div class="settings-2col">
+            <div class="panel no-print">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">إعدادات النظام الموحد</h2>
+                  <p class="panel-sub">تُطبّق تلقائياً على جميع فروع عافيتوز</p>
+                </div>
+              </div>
+              <form id="adminSettingsForm" class="form-grid">
+                <div class="form-2">
+                  <div class="field">
+                    <label for="sRestName" class="field-label">اسم المطعم</label>
+                    <input id="sRestName" type="text" class="input" required>
+                  </div>
+                  <div class="field">
+                    <label for="sStampsReq" class="field-label">عدد الأختام للمكافأة</label>
+                    <input id="sStampsReq" type="number" min="2" max="12" class="input" required>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="sRewardTitle" class="field-label">عنوان المكافأة</label>
+                  <input id="sRewardTitle" type="text" class="input" required>
+                </div>
+                <div class="form-2">
+                  <div class="field">
+                    <label for="sStandMode" class="field-label">طريقة اعتماد مسح الاستاند</label>
+                    <select id="sStandMode" class="select">
+                      <option value="secure">آمن: بتفعيل أو موافقة الكاشير (يمنع الغش)</option>
+                      <option value="auto">تلقائي فوري بدون ضغط الكاشير</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="sArmSec" class="field-label">مهلة فتح الاستاند (ثانية)</label>
+                    <input id="sArmSec" type="number" min="20" max="300" class="input" required>
+                  </div>
+                </div>
+                <label class="perm-item">
+                  <input id="sOncePerDay" type="checkbox" checked>
+                  <span>السماح لكل عميل بمسح الباركود مرة واحدة فقط في اليوم (محمي بقاعدة بيانات MySQL)</span>
+                </label>
+                <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="no-print" style="margin-bottom:12px;">
+                <h2 class="panel-title">الباركود الموحد لجميع الفروع</h2>
+                <p class="panel-sub">نفس الاستاند يُطبع ويوضع في كل فروع عافيتوز</p>
+              </div>
+              <article class="stand-poster">
+                <img src="/assets/logo.svg" alt="شعار عافيتوز" class="stand-poster-logo">
+                <h3 id="posterName" class="stand-poster-title">بطاقة ولاء مطعم عافيتوز</h3>
+                <div id="posterOffer" class="stand-poster-offer">اجمع 5 أختام ← الوجبة السادسة مجاناً</div>
+                <div id="posterQrBox" class="stand-poster-qr"></div>
+                <p class="stand-poster-foot">كود واحد لجميع فروع عافيتوز — امسح بكاميرا جوالك لتسجيل ختمك اليومي وإضافتها للمحفظة</p>
+              </article>
+              <div class="no-print" style="display:flex; gap:8px; margin-top:14px;">
+                <button id="printStandBtn" type="button" class="btn btn-primary" style="flex:1;">طباعة الاستاند</button>
+                <a id="downloadQrBtn" href="#" download="afiyetuz-unified-stand-qr.png" class="btn btn-secondary">تحميل QR (PNG)</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT BRANCH -->
+  <div id="branchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 id="branchModalTitle" class="panel-title">إضافة فرع جديد</h2>
+        <button type="button" class="btn btn-secondary btn-sm" data-close="branchModal">إغلاق</button>
+      </div>
+      <form id="branchForm" class="form-grid">
+        <input type="hidden" id="bId">
+        <div class="form-2">
+          <div class="field">
+            <label for="bName" class="field-label">اسم الفرع*</label>
+            <input id="bName" type="text" class="input" placeholder="مثال: فرع شارع الستين" required>
+          </div>
+          <div class="field">
+            <label for="bCity" class="field-label">المدينة</label>
+            <input id="bCity" type="text" class="input" placeholder="مثال: صنعاء / الرياض">
+          </div>
+        </div>
+        <div class="field">
+          <label for="bAddress" class="field-label">العنوان المختصر</label>
+          <input id="bAddress" type="text" class="input" placeholder="بجوار جولة...">
+        </div>
+        <div class="field">
+          <label for="bMapsPaste" class="field-label">استخراج الموقع تلقائياً (الصق رابط Google Maps أو الإحداثيات)</label>
+          <div style="display:flex; gap:8px;">
+            <input id="bMapsPaste" type="text" class="input" dir="ltr" placeholder="https://maps.google.com/?q=15.3694,44.1910">
+            <button id="parseMapsBtn" type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;">استخراج</button>
+          </div>
+        </div>
+        <div class="form-2">
+          <div class="field">
+            <label for="bLat" class="field-label">خط العرض (Latitude)</label>
+            <input id="bLat" type="number" step="any" class="input" dir="ltr" placeholder="15.369400">
+          </div>
+          <div class="field">
+            <label for="bLng" class="field-label">خط الطول (Longitude)</label>
+            <input id="bLng" type="number" step="any" class="input" dir="ltr" placeholder="44.191000">
+          </div>
+        </div>
+        <div class="field">
+          <label for="bProxMsg" class="field-label">رسالة إشعار المحفظة عند مرور العميل بجانب الفرع</label>
+          <input id="bProxMsg" type="text" class="input" placeholder="أنت بالقرب من مطعم عافيتوز! تفضّل واجمع ختمك اليوم">
+        </div>
+        <label class="perm-item">
+          <input id="bActive" type="checkbox" checked>
+          <span>الفرع مفعّل</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">حفظ الفرع وتحديث إشعارات الموقع</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT STAFF & PERMISSIONS -->
+  <div id="staffModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 id="staffModalTitle" class="panel-title">إضافة كاشير جديد</h2>
+        <button type="button" class="btn btn-secondary btn-sm" data-close="staffModal">إغلاق</button>
+      </div>
+      <form id="staffForm" class="form-grid">
+        <input type="hidden" id="stId">
+        <div class="form-2">
+          <div class="field">
+            <label for="stFullName" class="field-label">الاسم الكامل*</label>
+            <input id="stFullName" type="text" class="input" placeholder="مثال: محمد علي" required>
+          </div>
+          <div class="field">
+            <label for="stUsername" class="field-label">اسم الدخول (إنجليزي)*</label>
+            <input id="stUsername" type="text" class="input" dir="ltr" placeholder="cashier2" required>
+          </div>
+        </div>
+        <div class="form-2">
+          <div class="field">
+            <label for="stRole" class="field-label">الدور الوظيفي</label>
+            <select id="stRole" class="select">
+              <option value="cashier">كاشير</option>
+              <option value="branch_manager">مدير فرع</option>
+              <option value="admin">مدير عام (أدمن)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="stBranch" class="field-label">الفرع</label>
+            <select id="stBranch" class="select"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="stPin" class="field-label">الرمز السري PIN (4 أرقام أو أكثر — اتركه فارغاً عند التعديل للإبقاء على الحالي)</label>
+          <input id="stPin" type="password" inputmode="numeric" class="input" dir="ltr" placeholder="••••">
+        </div>
+        <div>
+          <span class="field-label" style="display:block; margin-bottom:8px;">توزيع الصلاحيات الدقيقة لهذا الموظف:</span>
+          <div class="perms-grid">
+            <label class="perm-item"><input type="checkbox" id="pApproveScan" checked><span>اعتماد مسح الاستاند</span></label>
+            <label class="perm-item"><input type="checkbox" id="pManualStamp"><span>إضافة ختم يدوي بدون مسح</span></label>
+            <label class="perm-item"><input type="checkbox" id="pRedeemReward" checked><span>صرف الوجبة المجانية</span></label>
+            <label class="perm-item"><input type="checkbox" id="pEditCustomer" checked><span>تعديل اسم/جوال العميل</span></label>
+            <label class="perm-item"><input type="checkbox" id="pDeleteCustomer"><span>حذف بطاقة عميل</span></label>
+            <label class="perm-item"><input type="checkbox" id="pExportCsv"><span>تصدير Excel (CSV)</span></label>
+          </div>
+        </div>
+        <label class="perm-item">
+          <input id="stActive" type="checkbox" checked>
+          <span>الحساب نشط (يُسمح له بالدخول)</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">حفظ بيانات الموظف والصلاحيات</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>

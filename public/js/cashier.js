@@ -2,6 +2,8 @@
   'use strict';
 
   const state = {
+    user: null,
+    dbEngine: 'json_fallback',
     settings: {},
     publicBaseUrl: '',
     standUrl: '',
@@ -17,6 +19,12 @@
     scannedCameraCustomer: null,
     filter: 'all',
   };
+
+  function can(perm) {
+    if (!state.user) return false;
+    if (state.user.role === 'admin') return true;
+    return Boolean(state.user.permissions && state.user.permissions[perm]);
+  }
 
   let armTimer = null;
   let toastTimer = null;
@@ -125,11 +133,14 @@
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: document.getElementById('pinInput').value }),
+        body: JSON.stringify({
+          username: document.getElementById('usernameInput').value,
+          pin: document.getElementById('pinInput').value,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        errEl.textContent = data.message || 'رمز الكاشير غير صحيح';
+        errEl.textContent = data.message || 'اسم المستخدم أو الرمز السري غير صحيح';
         errEl.classList.remove('hidden');
         return;
       }
@@ -166,12 +177,25 @@
   // -------------------------------------------------------------------------
   function renderOverview() {
     const s = state.settings;
+    const u = state.user || {};
     const req = s.stampsRequired || 5;
     const reward = s.rewardTitle || 'الوجبة السادسة مجاناً';
     const rest = s.restaurantName || 'عافيتوز';
+    const isAdminOrMgr = u.role === 'admin' || u.role === 'branch_manager';
 
-    document.getElementById('headerBrandName').textContent = `كاشير ${rest}`;
-    document.getElementById('offerSummaryText').textContent = `كود واحد ثابت على الاستاند — ${req} أختام ← ${reward}`;
+    document.getElementById('headerBrandName').textContent = u.fullName || `كاشير ${rest}`;
+    document.getElementById('headerBranchInfo').textContent = u.branchName ? `${u.branchName} · @${u.username || ''}` : 'جميع الفروع';
+    document.getElementById('adminShortcutBtn').classList.toggle('hidden', !isAdminOrMgr);
+    document.getElementById('settingsAdminLink').classList.toggle('hidden', !isAdminOrMgr);
+    document.getElementById('addManualCustBtn').classList.toggle('hidden', !can('canManualStamp'));
+    document.getElementById('exportCsvBtn').classList.toggle('hidden', !can('canExportCsv'));
+    document.querySelector('.mode-switch').classList.toggle('hidden', u.role !== 'admin');
+
+    document.getElementById('cashierSessionSummary').textContent =
+      `المستخدم: ${u.fullName || ''} (@${u.username || ''}) · الفرع: ${u.branchName || 'جميع الفروع'} · قاعدة البيانات: ${state.dbEngine === 'mysql' ? 'MySQL متصل' : 'وضع محلي'}`;
+
+    document.getElementById('offerSummaryText').textContent =
+      `باركود واحد لجميع الفروع — ${req} أختام ← ${reward}${s.oncePerDay ? ' · مسحة واحدة يومياً لكل عميل' : ''}`;
 
     document.getElementById('statStampsToday').textContent = String(state.stats.stampsToday || 0);
     document.getElementById('statTotalCustomers').textContent = String(state.stats.totalCustomers || 0);
@@ -233,10 +257,9 @@
       idleEl.classList.add('hidden');
       armedEl.classList.add('hidden');
       autoEl.classList.remove('hidden');
-      const hrs = Number(state.settings.autoCooldownHours ?? 6);
-      document.getElementById('autoModeDesc').textContent = hrs > 0
-        ? `فقط قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه مباشرةً (ختم واحد لكل جوال كل ${hrs} ساعات لمنع التكرار).`
-        : 'فقط قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه فوراً بدون فاصل زمني.';
+      document.getElementById('autoModeDesc').textContent = state.settings.oncePerDay !== false
+        ? 'قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه مباشرةً (مسحة واحدة فقط يومياً لكل عميل عبر جميع الفروع).'
+        : 'قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه فوراً.';
       return;
     }
 
@@ -364,26 +387,19 @@
             <span class="serial-tag">${esc(c.id)}</span>
           </div>
           <div class="customer-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="stamp" data-id="${esc(c.id)}">+1 ختم</button>
-            ${ready ? `<button type="button" class="btn btn-gold btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف المجاني</button>` : ''}
+            ${can('canManualStamp') ? `<button type="button" class="btn btn-primary btn-sm" data-action="stamp" data-id="${esc(c.id)}">+1 ختم</button>` : ''}
+            ${ready && can('canRedeemReward') ? `<button type="button" class="btn btn-gold btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف المجاني</button>` : ''}
             <a href="${esc(buildWhatsAppUrl(c))}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">واتساب</a>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${esc(c.id)}">تعديل</button>
+            ${can('canEditCustomer') ? `<button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${esc(c.id)}">تعديل</button>` : ''}
             <a href="/card?id=${encodeURIComponent(c.id)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">البطاقة</a>
-            <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${esc(c.id)}">حذف</button>
+            ${can('canDeleteCustomer') ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${esc(c.id)}">حذف</button>` : ''}
           </div>
         </article>
       `;
     }).join('');
   }
 
-  function populateSettings() {
-    const s = state.settings;
-    document.getElementById('setRestName').value = s.restaurantName || 'عافيتوز';
-    document.getElementById('setStampsReq').value = s.stampsRequired || 5;
-    document.getElementById('setRewardTitle').value = s.rewardTitle || 'الوجبة السادسة مجاناً';
-    document.getElementById('setCooldownHrs').value = s.autoCooldownHours !== undefined ? s.autoCooldownHours : 6;
-    document.getElementById('setNewPin').value = '';
-  }
+  function populateSettings() {}
 
   function renderAll() {
     renderOverview();
@@ -394,6 +410,10 @@
       const updated = state.customers.find((c) => c.id === state.scannedCameraCustomer.id);
       if (updated) showCameraCustomer(updated);
     }
+    const scAdd = document.getElementById('scAddStampBtn');
+    if (scAdd) scAdd.classList.toggle('hidden', !can('canManualStamp'));
+    const qRed = document.getElementById('quickRedeemBtn');
+    if (qRed && !can('canRedeemReward')) qRed.classList.add('hidden');
   }
 
   // -------------------------------------------------------------------------
@@ -695,34 +715,6 @@
       closeModal();
       renderAll();
       showToast(id ? 'تم حفظ التعديل' : `تم إصدار البطاقة ${res.customer.id}`);
-    } catch (err) { showToast(err.message); }
-  });
-
-  // Settings
-  document.getElementById('settingsForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const res = await api('/api/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          restaurantName: document.getElementById('setRestName').value,
-          stampsRequired: Number(document.getElementById('setStampsReq').value),
-          rewardTitle: document.getElementById('setRewardTitle').value,
-          autoCooldownHours: Number(document.getElementById('setCooldownHrs').value),
-          newPin: document.getElementById('setNewPin').value,
-        }),
-      });
-      state.settings = res.settings;
-      document.getElementById('setNewPin').value = '';
-      renderAll();
-      showToast('تم حفظ الإعدادات بنجاح');
-    } catch (err) { showToast(err.message); }
-  });
-
-  document.getElementById('backupBtn').addEventListener('click', async () => {
-    try {
-      const res = await api('/api/backup', { method: 'POST', body: '{}' });
-      showToast(`تم حفظ النسخة الاحتياطية: ${res.fileName}`);
     } catch (err) { showToast(err.message); }
   });
 

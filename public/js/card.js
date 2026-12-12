@@ -179,9 +179,36 @@
 
     waBtn.href = buildWhatsAppSelfUrl(customer, settings);
 
+    document.getElementById('dailyScannedBadge').classList.toggle('hidden', !payload.scannedToday);
+
+    // Render active Afiyetuz branches directory
+    const bPanel = document.getElementById('branchesPanel');
+    const bList = document.getElementById('branchesMiniList');
+    const activeBranches = Array.isArray(payload.branches) ? payload.branches : [];
+    if (activeBranches.length > 0) {
+      bPanel.classList.remove('hidden');
+      bList.innerHTML = activeBranches.map((b) => {
+        const hasGps = b.latitude !== null && b.longitude !== null;
+        const sub = [b.city, b.address].filter(Boolean).join(' · ');
+        return `
+          <li class="branch-mini-item">
+            <div>
+              <strong>${String(b.name || '').replace(/</g, '&lt;')}</strong>
+              ${sub ? `<div style="color:var(--ink-muted); font-size:0.78rem;">${String(sub).replace(/</g, '&lt;')}</div>` : ''}
+            </div>
+            ${hasGps ? `<a class="branch-map-link" href="https://maps.google.com/?q=${b.latitude},${b.longitude}" target="_blank" rel="noopener">الخريطة</a>` : ''}
+          </li>
+        `;
+      }).join('');
+    } else {
+      bPanel.classList.add('hidden');
+    }
+
     // Status Banner
     if (isOfflineFallback) {
       showBanner('عرض النسخة المحفوظة على جوالك — اتصل بالإنترنت للتحديث.', 'offline');
+    } else if (params.get('dailyLimit') === '1') {
+      showBanner(`تم تسجيل ختمك لهذا اليوم بالفعل! يُسمح بمسحة واحدة يومياً — رصيدك الآن ${stamps} من ${required}. نراك غداً!`, 'offline');
     } else if (params.get('cooldown') === '1') {
       showBanner(`تم تسجيل ختم زيارتك مسبقاً — رصيدك الحالي ${stamps} من ${required}.`, 'offline');
     } else if (params.get('reward') === '1' || isComplete) {

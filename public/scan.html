@@ -196,12 +196,14 @@
       async function startScan() {
         showOnly('loadingView');
         const existingCardId = localStorage.getItem(STORAGE_ID) || '';
+        const urlParams = new URLSearchParams(window.location.search);
+        const branchId = urlParams.get('b') ? Number(urlParams.get('b')) : null;
 
         try {
           const res = await fetch('/api/stand/scan', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ existingCardId }),
+            body: JSON.stringify({ existingCardId, branchId }),
           });
           const data = await res.json();
 
@@ -212,6 +214,11 @@
 
           if (data.status === 'stamped') {
             handleStamped(data);
+            return;
+          }
+
+          if (data.status === 'already_scanned_today' && data.customer) {
+            window.location.replace(`/card?id=${encodeURIComponent(data.customer.id)}&dailyLimit=1`);
             return;
           }
 

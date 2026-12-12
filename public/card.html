@@ -30,7 +30,8 @@
           <img src="/assets/logo.svg" alt="شعار عافيتوز" class="pass-logo">
           <div class="pass-brand-text">
             <h1 id="restaurantName" class="pass-brand-name">عافيتوز</h1>
-            <p class="pass-brand-sub">بطاقة الولاء الرقمية</p>
+            <p class="pass-brand-sub">بطاقة الولاء الموحدة — جميع الفروع</p>
+            <span id="dailyScannedBadge" class="daily-badge hidden">تم تسجيل ختم اليوم ✓</span>
           </div>
         </div>
         <div id="stampPill" class="pass-count-pill">0 / 5</div>
@@ -129,8 +130,16 @@
         <span>حفظ البطاقة كصورة في الجوال</span>
       </button>
 
-      <p class="pass-footnote">تتحدث أختامك تلقائياً مع كل زيارة لمطعم عافيتوز</p>
+      <p class="pass-footnote">تعمل بطاقتك في جميع فروع عافيتوز وتصلك إشعارات المحفظة تلقائياً عند مرورك بجانب أي فرع</p>
     </div>
+
+    <section id="branchesPanel" class="branches-panel hidden">
+      <div class="branches-panel-head">
+        <h2 class="branches-panel-title">فروع مطعم عافيتوز المشاركة</h2>
+        <span class="branch-tag">بطاقة موحدة</span>
+      </div>
+      <ul id="branchesMiniList" class="branch-mini-list"></ul>
+    </section>
   </main>
 
   <!-- Install to Home Screen Sheet -->
