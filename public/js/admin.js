@@ -143,7 +143,11 @@
     gChip.className = `chip ${state.walletStatus.google.ready ? 'is-ok' : ''}`;
 
     const aChip = document.getElementById('appleWalletChip');
-    aChip.textContent = state.walletStatus.apple.ready ? 'Apple Wallet ✓' : 'Apple Wallet (اختياري)';
+    aChip.textContent = !state.walletStatus.apple.ready
+      ? 'Apple Wallet (اختياري)'
+      : state.walletStatus.apple.mode === 'walletwallet'
+        ? 'Apple Wallet ✓ (WalletWallet)'
+        : 'Apple Wallet ✓';
     aChip.className = `chip ${state.walletStatus.apple.ready ? 'is-ok' : ''}`;
 
     document.getElementById('kpiToday').textContent = String(st.stampsToday || 0);

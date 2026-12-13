@@ -1373,7 +1373,7 @@ db.init()
       console.log(`   لوحة الأدمن:        http://localhost:${PORT}${BASE_PATH}/admin  (admin / 1234)`);
       console.log(`   تطبيق الكاشير:      http://localhost:${PORT}${BASE_PATH}/cashier (cashier1 / 1234)`);
       console.log(`   الباركود الموحد:    http://localhost:${PORT}${BASE_PATH}/scan`);
-      console.log(`   Apple Wallet:       ${apple.ready ? 'READY' : 'بانتظار شهادة Apple'}`);
+      console.log(`   Apple Wallet:       ${apple.ready ? `READY (${apple.mode})` : 'بانتظار شهادة Apple أو WALLETWALLET_API_KEY'}`);
       console.log(`   Google Wallet:      ${google.ready ? 'READY' : 'بانتظار مفتاح Google'}`);
       console.log('==============================================================');
       console.log('');
