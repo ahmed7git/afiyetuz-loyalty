@@ -175,39 +175,92 @@ body.card-page {
   display: grid;
   place-items: center;
   position: relative;
-  border: 1.5px dashed rgba(253, 248, 243, 0.26);
-  background: rgba(253, 248, 243, 0.04);
-  color: rgba(253, 248, 243, 0.48);
-  font-size: 1rem;
+  border: 1.5px dashed rgba(253, 248, 243, 0.28);
+  background: rgba(253, 248, 243, 0.05);
+  color: rgba(253, 248, 243, 0.72);
+  font-size: 0.85rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  padding: 4px;
 }
 
 .stamp-slot.is-final-empty {
-  border-color: rgba(244, 185, 138, 0.48);
+  border-color: rgba(244, 185, 138, 0.52);
   color: #F4B98A;
-  background: rgba(220, 86, 45, 0.12);
+  background: rgba(220, 86, 45, 0.14);
 }
 
 .stamp-slot.is-filled {
-  border: 2px solid rgba(255, 226, 206, 0.45);
-  background: linear-gradient(145deg, var(--brand-red) 0%, var(--brand-terracotta) 100%);
-  color: var(--ink-on-dark);
-  box-shadow: 0 6px 16px rgba(233, 66, 50, 0.36), inset 0 1px 2px rgba(255, 255, 255, 0.28);
-}
-
-.stamp-slot.is-filled::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  pointer-events: none;
+  border: 2.5px solid var(--brand-red);
+  background: #FBF5EE;
+  box-shadow: 0 6px 18px rgba(233, 66, 50, 0.36);
+  padding: 2px;
 }
 
 .stamp-slot.is-gold {
-  background: linear-gradient(145deg, #D99B26 0%, #B37212 100%);
-  box-shadow: 0 6px 18px rgba(200, 138, 30, 0.44), inset 0 1px 2px rgba(255, 255, 255, 0.32);
+  border-color: #D89C24;
+  background: #FFF6E2;
+  box-shadow: 0 6px 20px rgba(216, 156, 36, 0.48);
+}
+
+.stamp-dish-img {
+  width: 94%;
+  height: 94%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(33, 19, 15, 0.25));
+}
+
+.stamp-dish-empty {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.stamp-check-badge {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.stamp-slot.is-gold .stamp-check-badge {
+  background: #D49822;
+}
+
+.stamp-num-badge {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 50%;
+  background: var(--bg-espresso);
+  border: 1px solid rgba(253, 248, 243, 0.32);
+  color: rgba(253, 248, 243, 0.85);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.stamp-slot.is-final-empty .stamp-num-badge {
+  background: var(--brand-terracotta);
+  border-color: rgba(255, 226, 206, 0.55);
+  color: #FFFFFF;
 }
 
 .stamp-slot.just-earned {

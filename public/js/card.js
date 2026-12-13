@@ -79,13 +79,19 @@
         if (isComplete && i === required) slot.classList.add('is-gold');
         if (justStamped && i === stamps) slot.classList.add('just-earned');
         slot.setAttribute('aria-label', `ختم ${i} مكتمل`);
-        slot.innerHTML = (isComplete && i === required)
-          ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'
-          : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        slot.innerHTML = `
+          <img src="/assets/stamp-dish.png" alt="ختم طبق عافيتوز" class="stamp-dish-img">
+          <span class="stamp-check-badge" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        `;
       } else {
         if (i === required) slot.classList.add('is-final-empty');
         slot.setAttribute('aria-label', `ختم ${i} متبقي`);
-        slot.textContent = String(i);
+        slot.innerHTML = `
+          <img src="/assets/stamp-dish-empty.png" alt="" aria-hidden="true" class="stamp-dish-empty">
+          <span class="stamp-num-badge">${i}</span>
+        `;
       }
       grid.appendChild(slot);
     }
@@ -390,11 +396,16 @@
     ctx.font = '600 30px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
     ctx.fillText(settings.rewardTitle || 'الوجبة السادسة مجاناً', padX + 52, vaultY + 76);
 
-    // Draw Stamps (5 per row up to 5, or centered row)
+    // Draw Stamps with real Afiyetuz Kumpir Dish image!
+    let dishFilledImg = null;
+    let dishEmptyImg = null;
+    try { dishFilledImg = await loadImage('/assets/stamp-dish.png'); } catch {}
+    try { dishEmptyImg = await loadImage('/assets/stamp-dish-empty.png'); } catch {}
+
     const cols = required <= 5 ? required : Math.min(5, required);
     const rows = Math.ceil(required / cols);
-    const radius = required <= 5 ? 68 : 54;
-    const gap = required <= 5 ? 28 : 24;
+    const radius = required <= 5 ? 72 : 56;
+    const gap = required <= 5 ? 24 : 22;
     const totalRowW = cols * (radius * 2) + (cols - 1) * gap;
     const startX = padX + (cardW - totalRowW) / 2 + radius;
     const startY = rows === 1 ? vaultY + 240 : vaultY + 190;
@@ -405,48 +416,73 @@
       const cx = startX + cIdx * (radius * 2 + gap);
       const cy = startY + rIdx * (radius * 2 + gap);
       const filled = (i + 1) <= stamps;
+      const isFinalGold = isComplete && (i + 1 === required);
 
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       if (filled) {
-        const grad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-        if (isComplete && i + 1 === required) {
-          grad.addColorStop(0, '#D99B26');
-          grad.addColorStop(1, '#B37212');
-        } else {
-          grad.addColorStop(0, '#E94232');
-          grad.addColorStop(1, '#DC562D');
-        }
-        ctx.fillStyle = grad;
+        ctx.fillStyle = isFinalGold ? '#FFF6E2' : '#FBF5EE';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,226,206,0.5)';
+        ctx.strokeStyle = isFinalGold ? '#D89C24' : '#E94232';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        if (dishFilledImg) {
+          const dSz = radius * 1.88;
+          ctx.drawImage(dishFilledImg, cx - dSz / 2, cy - dSz / 2, dSz, dSz);
+        }
+
+        // Crisp completion badge at bottom-right
+        const br = 22;
+        const bx = cx + radius * 0.68;
+        const by = cy + radius * 0.68;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = isFinalGold ? '#D49822' : '#1D7A4C';
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        // Crisp checkmark
         ctx.beginPath();
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 9;
+        ctx.lineWidth = 5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.moveTo(cx - 22, cy + 2);
-        ctx.lineTo(cx - 6, cy + 18);
-        ctx.lineTo(cx + 24, cy - 16);
+        ctx.moveTo(bx - 8, by + 1);
+        ctx.lineTo(bx - 2, by + 7);
+        ctx.lineTo(bx + 9, by - 6);
         ctx.stroke();
       } else {
-        ctx.fillStyle = 'rgba(253, 248, 243, 0.05)';
+        ctx.fillStyle = i + 1 === required ? 'rgba(220, 86, 45, 0.16)' : 'rgba(253, 248, 243, 0.05)';
         ctx.fill();
         ctx.save();
         ctx.setLineDash([10, 10]);
-        ctx.strokeStyle = i + 1 === required ? 'rgba(244,185,138,0.55)' : 'rgba(253,248,243,0.3)';
+        ctx.strokeStyle = i + 1 === required ? 'rgba(244,185,138,0.6)' : 'rgba(253,248,243,0.32)';
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.restore();
 
+        if (dishEmptyImg) {
+          const eSz = radius * 1.62;
+          ctx.drawImage(dishEmptyImg, cx - eSz / 2, cy - eSz / 2, eSz, eSz);
+        }
+
+        // Number pill at bottom edge
+        const nr = 20;
+        const ny = cy + radius * 0.72;
+        ctx.beginPath();
+        ctx.arc(cx, ny, nr, 0, Math.PI * 2);
+        ctx.fillStyle = i + 1 === required ? '#DC562D' : '#21130F';
+        ctx.fill();
+        ctx.strokeStyle = i + 1 === required ? 'rgba(244,185,138,0.75)' : 'rgba(253,248,243,0.38)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
         ctx.textAlign = 'center';
-        ctx.fillStyle = i + 1 === required ? '#F4B98A' : 'rgba(253,248,243,0.55)';
-        ctx.font = '700 40px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-        ctx.fillText(String(i + 1), cx, cy + 14);
+        ctx.fillStyle = '#FDF8F3';
+        ctx.font = '700 24px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
+        ctx.fillText(String(i + 1), cx, ny + 8);
       }
     }
 

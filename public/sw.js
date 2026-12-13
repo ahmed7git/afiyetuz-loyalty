@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v2';
+const CACHE_NAME = 'afiyetuz-loyalty-v3';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
@@ -9,6 +9,8 @@ const PRECACHE_URLS = [
   '/js/card.js',
   '/assets/logo.svg',
   '/assets/logo.png',
+  '/assets/stamp-dish.png',
+  '/assets/stamp-dish-empty.png',
   '/assets/icon-192.png',
   '/assets/apple-touch-icon.png',
   '/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2',
