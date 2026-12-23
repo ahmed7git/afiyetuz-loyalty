@@ -190,7 +190,7 @@ body.card-page {
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Wallet button right after a stamp */
-.btn-wallet.is-docked {
+.pass-actions .btn.is-docked {
   position: fixed;
   z-index: 20;
   bottom: max(14px, env(safe-area-inset-bottom));

@@ -387,11 +387,13 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
     const branches = await db.listBranches({ activeOnly: true });
     await db.bumpAllCustomersUpdatedAt();
     let googleSynced = false;
+    let googleError = '';
     let appleSent = 0;
 
     if (googleWallet.getStatus().ready && publicBaseUrl.startsWith('https://')) {
       const r = await googleWallet.syncClassLocations({ settings, publicBaseUrl, branches });
       googleSynced = Boolean(r.synced);
+      googleError = r.error || '';
       refreshGooglePasses(settings, publicBaseUrl, branches);
     }
     if (appleWallet.getStatus().ready) {
@@ -401,7 +403,7 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
         appleSent = r.sent || 0;
       }
     }
-    return { googleSynced, appleSent, branchCount: branches.filter((b) => b.latitude !== null && b.longitude !== null).length };
+    return { googleSynced, googleError, appleSent, branchCount: branches.filter((b) => b.latitude !== null && b.longitude !== null).length };
   } catch (err) {
     console.error('[Sync Locations]', err.message);
     return { googleSynced: false, appleSent: 0, error: err.message };
@@ -504,7 +506,7 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
     stats: analytics.stats,
   });
 
-  const appleReady = appleWallet.getStatus().ready;
+  const appleReady = appleWallet.isOffered();
   const googleReady = googleWallet.getStatus().ready;
 
   return {
@@ -983,7 +985,7 @@ const server = http.createServer(async (req, res) => {
         db.listBranches({ activeOnly: true }),
         db.hasScannedToday(customer.id, todayKey),
       ]);
-      const appleStatus = appleWallet.getStatus();
+      const appleStatus = { ready: appleWallet.isOffered() };
       const googleStatus = googleWallet.getStatus();
       const plat = detectPlatform(req.headers['user-agent'] || '');
 
@@ -1053,7 +1055,7 @@ const server = http.createServer(async (req, res) => {
           pendingRequests,
           branches,
           isHttps,
-          walletStatus: { apple: appleWallet.getStatus(), google: googleWallet.getStatus() },
+          walletStatus: { apple: { ...appleWallet.getStatus(), ready: appleWallet.isOffered() }, google: googleWallet.getStatus() },
           stats: analytics.stats,
           customers: customers.map(sanitizeCustomer),
         });
@@ -1392,7 +1394,7 @@ const server = http.createServer(async (req, res) => {
             standQrSvg: standQr.svg,
             standQrDataUrl: standQr.dataUrl,
             isHttps,
-            walletStatus: { apple: appleWallet.getStatus(), google: googleWallet.getStatus() },
+            walletStatus: { apple: { ...appleWallet.getStatus(), ready: appleWallet.isOffered() }, google: googleWallet.getStatus() },
             branches,
             staff: staff.map(sanitizeUser),
             analytics,
@@ -1527,6 +1529,13 @@ const server = http.createServer(async (req, res) => {
       return serveFile(res, path.join(PUBLIC_DIR, 'claim.html'));
     }
     if (method === 'GET' && pathname === '/card') {
+      if (detectPlatform(req.headers['user-agent'] || '').platform === 'ios') {
+        // An iPhone home-screen icon has its own empty storage and opens the manifest's start_url, which
+        // carries no card. Without a manifest iOS saves the current address, which does.
+        const html = fs.readFileSync(path.join(PUBLIC_DIR, 'card.html'), 'utf8').replace(/\s*<link rel="manifest"[^>]*>/, '');
+        res.writeHead(200, { 'Content-Type': MIME_TYPES['.html'], 'Cache-Control': 'no-cache', Vary: 'User-Agent' });
+        return res.end(rewriteTextForBasePath(html, '.html'));
+      }
       return serveFile(res, path.join(PUBLIC_DIR, 'card.html'));
     }
 

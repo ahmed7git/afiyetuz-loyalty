@@ -3,6 +3,7 @@
 
   const STORAGE_ID = 'afiyetuz_card_id';
   const STORAGE_SNAP = 'afiyetuz_card_snapshot';
+  const INSTALL_SEEN = 'afiyetuz_install_seen';
   const params = new URLSearchParams(window.location.search);
 
   let cardData = null;
@@ -169,7 +170,8 @@
 
     // Right after a stamp, keep the wallet button in reach while the card itself is on screen
     if (justStamped && params.get('synced') !== '1' && !isOfflineFallback) {
-      const visible = [appleBtn, googleBtn].find((b) => !b.classList.contains('hidden'));
+      const visible = [appleBtn, googleBtn].find((b) => !b.classList.contains('hidden')) ||
+        (plat === 'ios' && !isStandalone && !localStorage.getItem(INSTALL_SEEN) ? installBtn : null);
       if (visible) {
         visible.classList.add('is-docked');
         document.body.classList.add('has-docked-action');
@@ -179,7 +181,7 @@
     // Show clean visual iPhone Home Screen nudge when not yet installed as icon & Apple Wallet not configured
     if (plat === 'ios' && !isStandalone && !payload.appleWalletReady) {
       iosNudge.classList.remove('hidden');
-      installLabel.textContent = 'طريقة تثبيت البطاقة على شاشة الآيفون (خطوتان)';
+      installLabel.textContent = 'أضف بطاقتك إلى شاشة الآيفون';
     } else if (isStandalone) {
       installBtn.classList.add('hidden');
     } else {
@@ -233,8 +235,9 @@
       showBanner(`تم تسجيل ختمك بنجاح! رصيدك الآن ${stamps} من ${required}. بالعافية!`, 'success');
     }
 
-    // Clean ephemeral URL flags so refreshing doesn't replay animation
-    if (justStamped || params.get('welcome') || params.get('reward')) {
+    // Keep the address clean and complete: refreshing must not replay messages, and an iPhone
+    // home-screen icon opens exactly this address
+    if (!isOfflineFallback) {
       try {
         window.history.replaceState({}, '', `/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`);
       } catch {}
@@ -502,6 +505,7 @@
       return;
     }
 
+    try { localStorage.setItem(INSTALL_SEEN, '1'); } catch {}
     const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     const list = document.getElementById('installStepsList');
     const steps = isIOS
@@ -520,6 +524,13 @@
       .map((html, idx) => `<li class="install-step"><span class="step-num">${idx + 1}</span><span>${html}</span></li>`)
       .join('');
     openModal('installModal');
+  });
+
+  // Coming back to an open card (home-screen icon, app switcher) shows the current stamps
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (cardData && hiddenAt && Date.now() - hiddenAt > 20000 && navigator.onLine) window.location.reload();
   });
 
   init();

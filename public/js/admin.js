@@ -61,7 +61,7 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), Math.max(3400, String(msg).length * 90));
   }
 
   function formatTime(iso) {
@@ -498,7 +498,7 @@
       const res = await api('/api/admin/sync-wallet-locations', { method: 'POST', body: '{}' });
       const google = res.googleSynced
         ? 'بدأ تحديث بطاقات Google Wallet المحفوظة'
-        : state.walletStatus.google.ready ? 'تعذّر تحديث Google Wallet، راجع سجل السيرفر' : 'Google Wallet غير مفعّل';
+        : state.walletStatus.google.ready ? `رفضت Google التحديث: ${res.googleError || 'راجع سجل السيرفر'}` : 'Google Wallet غير مفعّل';
       showToast(res.appleSent ? `${google}. أُرسل التحديث إلى ${res.appleSent} جهاز آيفون` : google);
     } catch (err) { showToast(err.message); }
   });
