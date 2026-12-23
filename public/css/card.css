@@ -188,3 +188,17 @@ body.card-page {
 }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Wallet button right after a stamp */
+.btn-wallet.is-docked {
+  position: fixed;
+  z-index: 20;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  inset-inline: 14px;
+  width: auto;
+  max-width: 412px;
+  margin-inline: auto;
+  box-shadow: 0 0 0 6px #FFFFFF, var(--shadow-md);
+}
+
+body.card-page.has-docked-action { padding-bottom: 96px; }

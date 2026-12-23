@@ -18,7 +18,6 @@
     .progress { width: 160px; height: 4px; margin: 26px auto 0; border-radius: 2px; background: var(--border-subtle); overflow: hidden; }
     .progress::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--brand-red); animation: slide 1.3s ease-in-out infinite alternate; }
     @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-150%); } }
-    .ok-mark { margin: 0 auto 14px; color: var(--success); }
   </style>
 </head>
 <body>
@@ -40,16 +39,6 @@
       </div>
     </section>
 
-    <section id="walletView" class="hidden">
-      <svg class="ok-mark" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="16.5 9 10.8 15 7.8 12"/></svg>
-      <h1 id="walletTitle">تم احتساب ختمك!</h1>
-      <p id="walletMsg">جاري فتح المحفظة لإضافة بطاقة عافيتوز...</p>
-      <div class="actions">
-        <a id="walletGoBtn" href="#" class="btn btn-wallet">إضافة إلى المحفظة الآن</a>
-        <a id="walletCardBtn" href="/card" class="btn btn-secondary">عرض البطاقة هنا</a>
-      </div>
-    </section>
-
     <section id="infoView" class="hidden">
       <h1 id="infoTitle">لم يتم تأكيد الختم</h1>
       <p id="infoMsg">اطلب من الكاشير تفعيل الاستاند ثم امسح الكود مجدداً.</p>
@@ -67,7 +56,7 @@
       let pollTimer = null;
 
       function showOnly(id) {
-        ['loadingView', 'waitingView', 'walletView', 'infoView'].forEach((v) => {
+        ['loadingView', 'waitingView', 'infoView'].forEach((v) => {
           document.getElementById(v).classList.toggle('hidden', v !== id);
         });
       }
@@ -75,7 +64,6 @@
       function handleStamped(data) {
         clearInterval(pollTimer);
         const c = data.customer;
-        const reqStamps = (data.settings && data.settings.stampsRequired) || 5;
         try {
           localStorage.setItem(STORAGE_ID, c.cardRef);
           localStorage.setItem(STORAGE_SNAP, JSON.stringify({ customer: c, settings: data.settings, cachedAt: Date.now() }));
@@ -88,25 +76,7 @@
         if (data.unlockedReward) flags.set('reward', '1');
         if (data.bankedExtra) flags.set('banked', '1');
         if (data.walletAlreadyAdded) flags.set('synced', '1');
-        const cardUrl = '/card?' + flags.toString();
-
-        const openApple = data.platform === 'ios' && data.appleWalletReady && data.applePassUrl && !data.walletAlreadyAdded;
-        const openGoogle = data.platform === 'android' && data.googleWalletReady && data.googleWalletUrl && !data.walletAlreadyAdded;
-
-        if (openApple || openGoogle) {
-          const target = openApple ? data.applePassUrl : data.googleWalletUrl;
-          document.getElementById('walletTitle').textContent = `تم تسجيل ختمك ${c.stamps} من ${reqStamps}`;
-          document.getElementById('walletMsg').textContent = openApple
-            ? 'جاري فتح Apple Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.'
-            : 'جاري فتح Google Wallet — اضغط «إضافة» لحفظ بطاقة عافيتوز في محفظتك.';
-          document.getElementById('walletGoBtn').textContent = openApple ? 'إضافة إلى Apple Wallet' : 'إضافة إلى Google Wallet';
-          document.getElementById('walletGoBtn').href = target;
-          document.getElementById('walletCardBtn').href = cardUrl;
-          showOnly('walletView');
-          window.location.href = target;
-          return;
-        }
-        window.location.replace(cardUrl);
+        window.location.replace('/card?' + flags.toString());
       }
 
       function handleAlreadyScanned(data) {

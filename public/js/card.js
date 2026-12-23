@@ -167,6 +167,15 @@
       googleBtn.classList.remove('hidden');
     }
 
+    // Right after a stamp, keep the wallet button in reach while the card itself is on screen
+    if (justStamped && params.get('synced') !== '1' && !isOfflineFallback) {
+      const visible = [appleBtn, googleBtn].find((b) => !b.classList.contains('hidden'));
+      if (visible) {
+        visible.classList.add('is-docked');
+        document.body.classList.add('has-docked-action');
+      }
+    }
+
     // Show clean visual iPhone Home Screen nudge when not yet installed as icon & Apple Wallet not configured
     if (plat === 'ios' && !isStandalone && !payload.appleWalletReady) {
       iosNudge.classList.remove('hidden');
