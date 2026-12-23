@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#E94232">
+  <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="عافيتوز">
@@ -25,57 +25,55 @@
     </div>
 
     <article id="walletPass" class="wallet-pass hidden" aria-label="بطاقة ولاء عافيتوز">
-      <header class="pass-header">
-        <div class="pass-brand">
-          <img src="/assets/logo.svg" alt="شعار عافيتوز" class="pass-logo">
-          <div class="pass-brand-text">
-            <h1 id="restaurantName" class="pass-brand-name">عافيتوز</h1>
-            <p class="pass-brand-sub">بطاقة الولاء الموحدة — جميع الفروع</p>
-            <span id="dailyScannedBadge" class="daily-badge hidden">تم تسجيل ختم اليوم ✓</span>
+      <img src="/assets/card-ornament-top.svg" alt="" class="pass-ornament">
+      <div class="pass-frame">
+        <section class="pass-main">
+          <h1 class="pass-brand">
+            <img src="/assets/wordmark.svg" alt="" class="pass-wordmark">
+            <span id="restaurantName" class="visually-hidden">عافيتوز</span>
+          </h1>
+          <p class="pass-brand-sub">بطاقة الولاء، في جميع الفروع</p>
+          <hr class="pass-rule">
+
+          <div class="pass-count">
+            <span class="pass-count-label">الأختام</span>
+            <span id="stampPill" class="pass-count-pill ratio">0 / 5</span>
           </div>
-        </div>
-        <div id="stampPill" class="pass-count-pill">0 / 5</div>
-      </header>
+          <div id="stampsGrid" class="stamps-grid" role="group" aria-label="الأختام"></div>
 
-      <section class="pass-vault">
-        <div class="vault-heading">
-          <h2 class="vault-title">أختام زياراتك</h2>
-          <span id="rewardTag" class="vault-reward-tag">الوجبة السادسة مجاناً</span>
-        </div>
+          <p id="vaultNote" class="vault-progress-note"></p>
+          <p id="bankedChip" class="banked-chip hidden"></p>
+          <p id="dailyScannedBadge" class="daily-badge hidden">سُجّل ختم اليوم. نراك في زيارتك القادمة.</p>
+        </section>
 
-        <div id="stampsGrid" class="stamps-grid" aria-label="عداد الأختام"></div>
+        <div class="pass-perforation" aria-hidden="true"></div>
 
-        <p id="vaultNote" class="vault-progress-note"></p>
-        <div id="bankedChip" class="banked-chip hidden"></div>
-      </section>
+        <section class="pass-stub">
+          <div class="member-meta-row">
+            <div>
+              <span class="meta-label">صاحب البطاقة</span>
+              <span id="memberName" class="meta-value">عضو عافيتوز</span>
+            </div>
+            <div>
+              <span class="meta-label">رقم البطاقة</span>
+              <span id="memberSerial" class="meta-value ratio">AF-1001</span>
+            </div>
+          </div>
 
-      <div class="pass-perforation" aria-hidden="true">
-        <div class="perforation-line"></div>
+          <div class="pass-qr">
+            <div id="personalQrBox" class="pass-qr-box" aria-label="كود بطاقتك الشخصي"></div>
+            <svg class="pass-qr-corners" viewBox="0 0 310 310" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M2 56V30A28 28 0 0 1 30 2h27M253 2h27a28 28 0 0 1 28 28v26M308 254v26a28 28 0 0 1-28 28h-27M57 308H30A28 28 0 0 1 2 280v-26"/></svg>
+          </div>
+          <p class="pass-qr-caption">اعرض هذا الكود للكاشير عند استلام مكافأتك</p>
+        </section>
       </div>
-
-      <footer class="pass-footer">
-        <div class="member-meta-row">
-          <div>
-            <span class="meta-label">صاحب البطاقة</span>
-            <span id="memberName" class="meta-value">عضو عافيتوز</span>
-          </div>
-          <div>
-            <span class="meta-label">رقم البطاقة</span>
-            <span id="memberSerial" class="meta-serial">AF-1001</span>
-          </div>
-        </div>
-
-        <div class="pass-qr-wrap">
-          <div id="personalQrBox" class="pass-qr-box" aria-label="كود بطاقتك الشخصي"></div>
-          <p class="pass-qr-caption">اعرض بطاقتك في المحفظة للكاشير في الزيارات القادمة — تتحدث الأختام تلقائياً</p>
-        </div>
-      </footer>
+      <img src="/assets/card-ornament-bottom.svg" alt="" class="pass-ornament is-bottom">
     </article>
 
     <section id="emptyState" class="empty-card-state hidden">
       <img src="/assets/logo.svg" alt="شعار عافيتوز">
       <h1>مرحباً بك في مطعم عافيتوز</h1>
-      <p>لم يتم تسجيل بطاقة على هذا الجوال بعد. امسح كود الختم المعروض على جوال الكاشير للحصول على بطاقتك فوراً وإضافتها للمحفظة.</p>
+      <p>لا توجد بطاقة على هذا الجوال بعد. امسح الكود الموجود على طاولة الكاشير لتحصل على بطاقتك وختمك الأول.</p>
     </section>
 
     <div id="passActions" class="pass-actions hidden">
@@ -111,14 +109,15 @@
           <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
           <line x1="12" y1="18" x2="12.01" y2="18"/>
         </svg>
-        <span id="installHomeLabel">تثبيت البطاقة كأيقونة على الشاشة الرئيسية</span>
+        <span id="installHomeLabel">تثبيت البطاقة على الشاشة الرئيسية</span>
       </button>
 
+      <div class="pass-actions-pair">
       <a id="whatsappSaveBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
         </svg>
-        <span>حفظ رابط البطاقة في واتساب</span>
+        <span>حفظ في واتساب</span>
       </a>
 
       <button id="saveImageBtn" type="button" class="btn btn-secondary">
@@ -127,17 +126,15 @@
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        <span>حفظ البطاقة كصورة في الجوال</span>
+        <span>حفظ كصورة</span>
       </button>
+      </div>
 
-      <p class="pass-footnote">تعمل بطاقتك في جميع فروع عافيتوز وتصلك إشعارات المحفظة تلقائياً عند مرورك بجانب أي فرع</p>
+      <p class="pass-footnote">بطاقة واحدة تجمع أختامك من جميع فروع عافيتوز</p>
     </div>
 
     <section id="branchesPanel" class="branches-panel hidden">
-      <div class="branches-panel-head">
-        <h2 class="branches-panel-title">فروع مطعم عافيتوز المشاركة</h2>
-        <span class="branch-tag">بطاقة موحدة</span>
-      </div>
+      <h2 class="branches-panel-title">فروعنا</h2>
       <ul id="branchesMiniList" class="branch-mini-list"></ul>
     </section>
   </main>

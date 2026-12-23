@@ -1,5 +1,4 @@
-/* Hallmark · v2.0.0 · custom (Afiyetuz brand identity: vermilion #E94232 + terracotta #DC562D + warm parchment) · scope: app */
-/* Critique: All brand colors extracted directly from Afiyetuz vector PDF; local WOFF2 Arabic fonts bundled for 100% offline use. */
+/* Afiyetuz shared design system: fonts, tokens and components used by every screen. */
 
 @font-face {
   font-family: 'IBM Plex Sans Arabic';
@@ -65,49 +64,49 @@
 }
 
 :root {
-  /* Exact Afiyetuz PDF brand colors */
-  --brand-red: #E94232;
-  --brand-red-dark: #C93122;
-  --brand-red-soft: #FDECE9;
+  /* Brand (from the Afiyetuz logo) */
+  --brand-red: #D93A2A;
+  --brand-red-dark: #B92C1E;
+  --brand-red-soft: #FCEDEA;
   --brand-terracotta: #DC562D;
   --brand-terracotta-soft: #FCF0EA;
 
-  /* Warm hospitality surfaces */
-  --bg-page: #FBF7F2;
+  /* Surfaces */
+  --bg-page: #F6F5F3;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F4ECE3;
-  --bg-espresso: #21130F;
-  --bg-espresso-elevated: #2E1A14;
+  --bg-subtle: #EFEDEA;
+  --bg-espresso: #21130F; /* same as the Apple / Google Wallet pass */
+  --bg-espresso-elevated: #33211B;
 
-  /* Warm ink hierarchy */
+  /* Ink */
   --ink-primary: #1E1410;
-  --ink-secondary: #5E4B42;
-  --ink-muted: #8B756A;
+  --ink-secondary: #55483F;
+  --ink-muted: #766860;
   --ink-on-dark: #FDF8F3;
-  --ink-on-dark-muted: #CBB9AE;
+  --ink-on-dark-muted: #C4B3A9;
 
-  /* Borders & lines */
-  --border-subtle: #EADFD4;
-  --border-strong: #D8C7B7;
+  /* Lines */
+  --border-subtle: #E5E1DC;
+  --border-strong: #CFC8C1;
   --border-on-dark: rgba(253, 248, 243, 0.14);
 
-  /* Semantic accents */
+  /* Status */
   --success: #1D7A4C;
-  --success-soft: #E8F6EE;
-  --gold: #C88A1E;
-  --gold-soft: #FEF6E4;
+  --success-soft: #E7F4EC;
+  --gold: #946008;
+  --gold-soft: #FBF1DC;
+  --gold-bright: #E9B44C;
   --danger: #B8291E;
-  --danger-soft: #FDECEB;
+  --danger-soft: #FCEBE9;
 
-  /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(33, 19, 15, 0.06);
-  --shadow-md: 0 10px 28px rgba(33, 19, 15, 0.10);
-  --shadow-pass: 0 20px 50px rgba(33, 19, 15, 0.18), 0 4px 12px rgba(233, 66, 50, 0.08);
+  /* Depth: only floating layers and the pass itself cast a shadow */
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(33, 19, 15, 0.10);
+  --shadow-pass: 0 18px 40px -12px rgba(33, 19, 15, 0.32);
 
-  /* Radii & typography */
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --radius-pill: 999px;
   --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
@@ -127,8 +126,14 @@ body {
   background-color: var(--bg-page);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 img,
@@ -149,13 +154,243 @@ button {
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--brand-red);
+  outline: 2px solid var(--brand-red);
   outline-offset: 2px;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* "4 / 5" must read left-to-right inside Arabic text */
+.ratio {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.serial,
+.serial-tag {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* The logo's own strapwork, cropped from its upper (or lower) part */
+.ornament {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  aspect-ratio: 100 / 37;
+  background: url('/assets/logo.svg') center top / cover no-repeat;
+  pointer-events: none;
+}
+
+.ornament.is-bottom {
+  top: auto;
+  bottom: 0;
+  background-position: center bottom;
+}
+
+.logo-on-dark {
+  filter: brightness(0) invert(1);
+}
+
+/* Buttons ---------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn svg { flex-shrink: 0; }
+.btn-block { width: 100%; }
+.btn-sm { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; border-radius: var(--radius-sm); }
+.btn-xl { min-height: 56px; font-size: 1.05rem; }
+
+.btn-primary { background: var(--brand-red); color: #FFFFFF; }
+.btn-primary:hover { background: var(--brand-red-dark); }
+.btn-dark { background: var(--bg-espresso); color: var(--ink-on-dark); }
+.btn-dark:hover { background: var(--bg-espresso-elevated); }
+.btn-secondary { background: var(--bg-surface); border-color: var(--border-strong); }
+.btn-secondary:hover { background: var(--bg-subtle); }
+.btn-soft { background: var(--brand-red-soft); color: var(--brand-red-dark); }
+.btn-soft:hover { background: #F8DBD6; }
+.btn-quiet { padding-inline: 10px; color: var(--ink-secondary); }
+.btn-quiet:hover { background: var(--bg-subtle); }
+.btn-gold { background: var(--gold); color: #FFFFFF; }
+.btn-gold:hover { background: #7A4F05; }
+.btn-success { background: var(--success); color: #FFFFFF; }
+.btn-success:hover { background: #16623C; }
+.btn-whatsapp { background: var(--bg-surface); border-color: var(--border-strong); color: var(--success); }
+.btn-whatsapp:hover { background: var(--success-soft); }
+.btn-danger-ghost { color: var(--danger); }
+.btn-danger-ghost:hover { background: var(--danger-soft); }
+.btn-wallet { background: #000000; color: #FFFFFF; }
+.btn-wallet:hover { background: #242424; }
+
+/* Forms ------------------------------------------------------------------ */
+.input,
+.select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 1rem;
+}
+
+.input::placeholder { color: var(--ink-muted); opacity: 1; }
+.input[dir="ltr"] { text-align: left; }
+.input:disabled { background: var(--bg-subtle); color: var(--ink-muted); }
+
+.input:focus,
+.select:focus {
+  border-color: var(--brand-red);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 58, 42, 0.16);
+}
+
+.field { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.field-label { font-size: 0.86rem; font-weight: 600; color: var(--ink-secondary); }
+
+/* Panels, status chips, modals ------------------------------------------- */
+.panel {
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.panel-title { margin: 0; font-size: 1.08rem; font-weight: 700; line-height: 1.4; }
+.panel-sub { margin: 2px 0 0; font-size: 0.88rem; color: var(--ink-muted); text-wrap: pretty; }
+
+.chip,
+.mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.79rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip.is-ok,
+.mini-badge.is-ready { background: var(--success-soft); color: var(--success); }
+.chip.is-warn,
+.mini-badge.is-reward { background: var(--gold-soft); color: var(--gold); }
+.chip.is-danger { background: var(--danger-soft); color: var(--danger); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(30, 20, 16, 0.6);
+}
+
+.modal-sheet,
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.toast {
+  position: fixed;
+  z-index: 200;
+  max-width: calc(100vw - 32px);
+  padding: 11px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-espresso);
+  color: var(--ink-on-dark);
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+}
+
+/* Staff sign-in (cashier and admin) */
+.gate {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px 18px;
+  background: var(--bg-espresso);
+}
+
+.gate .ornament { z-index: -1; inset-inline: auto; left: 50%; width: max(100%, 720px); transform: translateX(-50%); opacity: 0.2; }
+
+.gate-card {
+  width: 100%;
+  max-width: 392px;
+  padding: 32px 26px 24px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+}
+
+.gate-logo { width: 104px; margin: 0 auto 18px; }
+.gate-title { margin: 0; text-align: center; font-size: 1.35rem; font-weight: 700; line-height: 1.35; }
+.gate-sub { margin: 4px 0 22px; text-align: center; font-size: 0.92rem; color: var(--ink-muted); }
+.gate-form { display: grid; gap: 14px; }
+.gate-error { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: 0.88rem; font-weight: 600; }
+
+/* Printable counter stand */
+.stand-poster {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 36px 28px 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+  text-align: center;
+}
+
+.stand-poster-logo { width: 150px; margin: 0 auto 22px; }
+.stand-poster-title { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--ink-secondary); }
+.stand-poster-offer { margin: 4px 0 20px; font-size: 1.6rem; font-weight: 700; line-height: 1.35; color: var(--brand-red); white-space: pre-line; text-wrap: balance; }
+.stand-poster-qr { width: 250px; max-width: 100%; aspect-ratio: 1; margin: 0 auto 16px; }
+.stand-poster-qr svg,
+.stand-poster-qr img { width: 100%; height: 100%; }
+.stand-poster-foot { margin: 0 auto; max-width: 34ch; font-size: 0.95rem; font-weight: 500; color: var(--ink-primary); text-wrap: balance; }
+
+.hidden { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *,

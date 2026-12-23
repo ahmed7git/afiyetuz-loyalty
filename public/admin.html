@@ -10,23 +10,28 @@
 </head>
 <body class="admin-page">
   <!-- Admin Login Gate -->
-  <section id="authGate" class="auth-gate">
-    <div class="auth-card">
-      <img src="/assets/logo.svg" alt="شعار عافيتوز" class="auth-logo">
-      <h1 class="auth-title">إدارة فروع عافيتوز</h1>
-      <p class="auth-sub">سجّل الدخول بحساب المدير العام أو مدير الفرع</p>
-      <form id="loginForm" class="form-grid">
+  <section id="authGate" class="gate">
+    <div class="ornament is-bottom" aria-hidden="true"></div>
+    <div class="gate-card">
+      <img src="/assets/logo.svg" alt="عافيتوز" class="gate-logo">
+      <h1 class="gate-title">لوحة الإدارة</h1>
+      <p class="gate-sub">للمدير العام ومديري الفروع</p>
+      <form id="loginForm" class="gate-form">
         <div class="field">
           <label for="loginUsername" class="field-label">اسم المستخدم</label>
           <input id="loginUsername" type="text" class="input" dir="ltr" value="admin" autocomplete="username" required>
         </div>
         <div class="field">
-          <label for="loginPin" class="field-label">الرمز السري (PIN)</label>
-          <input id="loginPin" type="password" inputmode="numeric" class="input" dir="ltr" placeholder="••••" autocomplete="current-password" required>
+          <label for="loginPin" class="field-label">الرمز السري</label>
+          <input id="loginPin" type="password" inputmode="numeric" class="input" dir="ltr" autocomplete="current-password" required>
         </div>
-        <p id="loginError" class="auth-error hidden"></p>
-        <button type="submit" class="btn btn-primary btn-block">دخول لوحة الإدارة</button>
-        <a href="/cashier" class="btn btn-secondary btn-block">الانتقال إلى تطبيق الكاشير</a>
+        <div id="loginNewPinField" class="field hidden">
+          <label for="loginNewPin" class="field-label">الرمز السري الجديد (6 خانات أو أكثر)</label>
+          <input id="loginNewPin" type="password" class="input" dir="ltr" minlength="6" autocomplete="new-password">
+        </div>
+        <p id="loginError" class="gate-error hidden" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block btn-xl">دخول</button>
+        <a href="/cashier" class="btn btn-quiet btn-block">تطبيق الكاشير</a>
       </form>
     </div>
   </section>
@@ -35,7 +40,7 @@
   <div id="adminShell" class="admin-shell hidden">
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <img src="/assets/logo.svg" alt="شعار عافيتوز" class="sidebar-logo">
+        <img src="/assets/logo.svg" alt="شعار عافيتوز" class="sidebar-logo logo-on-dark">
         <div>
           <h2 id="sideRestName" class="sidebar-title">إدارة عافيتوز</h2>
           <p id="sideUserBadge" class="sidebar-role">المدير العام</p>
@@ -43,23 +48,23 @@
       </div>
 
       <nav class="sidebar-nav" aria-label="أقسام الإدارة">
-        <button type="button" class="side-link is-active" data-view="overview">نظرة عامة والمراقبة</button>
-        <button type="button" class="side-link" data-view="branches">الفروع وإشعارات GPS</button>
-        <button type="button" class="side-link" data-view="staff">الكاشيرات والصلاحيات</button>
-        <button type="button" class="side-link" data-view="audit">سجل الرقابة الحي</button>
-        <button type="button" class="side-link" data-view="customers">العملاء الموحدون</button>
-        <button type="button" class="side-link" data-view="settings">الباركود الموحد والإعدادات</button>
+        <button type="button" class="side-link is-active" data-view="overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>نظرة عامة</span></button>
+        <button type="button" class="side-link" data-view="branches"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>الفروع</span></button>
+        <button type="button" class="side-link" data-view="staff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></svg><span>الموظفون والصلاحيات</span></button>
+        <button type="button" class="side-link" data-view="audit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.500 6h.01M3.500 12h.01M3.500 18h.01"/></svg><span>سجل العمليات</span></button>
+        <button type="button" class="side-link" data-view="customers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="2"/><path d="M2.500 10h19M6.500 15h4"/></svg><span>العملاء</span></button>
+        <button type="button" class="side-link" data-view="settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v3M14 21h3M20.500 20.500h.01"/></svg><span>الاستاند والإعدادات</span></button>
       </nav>
 
       <div class="sidebar-footer">
-        <a href="/cashier" class="side-action">فتح شاشة الكاشير</a>
-        <button id="logoutBtn" type="button" class="side-action">تسجيل الخروج</button>
+        <a href="/cashier" class="side-action"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.500" width="12" height="19" rx="2"/><path d="M11 18h2"/></svg><span>تطبيق الكاشير</span></a>
+        <button id="logoutBtn" type="button" class="side-action"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>تسجيل الخروج</span></button>
       </div>
     </aside>
 
     <div class="main-area">
       <header class="main-header">
-        <h1 id="viewTitle" class="page-heading">نظرة عامة ومراقبة الفروع</h1>
+        <h1 id="viewTitle" class="page-heading">نظرة عامة</h1>
         <div class="health-pills">
           <span id="dbEngineChip" class="chip">MySQL</span>
           <span id="dailyRuleChip" class="chip is-ok">مسحة واحدة يومياً</span>
@@ -73,30 +78,29 @@
         <section id="view-overview" class="admin-view is-active">
           <div class="kpi-grid">
             <div class="kpi-tile">
-              <span class="kpi-label">أختام اليوم (كل الفروع)</span>
-              <span id="kpiToday" class="kpi-value is-red">0</span>
+              <span class="kpi-label">أختام اليوم</span>
+              <span id="kpiToday" class="kpi-value">0</span>
             </div>
             <div class="kpi-tile">
-              <span class="kpi-label">إجمالي العملاء الموحدين</span>
+              <span class="kpi-label">العملاء</span>
               <span id="kpiCustomers" class="kpi-value">0</span>
             </div>
             <div class="kpi-tile">
-              <span class="kpi-label">وجبات مجانية جاهزة</span>
+              <span class="kpi-label">مكافآت جاهزة</span>
               <span id="kpiReady" class="kpi-value is-gold">0</span>
             </div>
             <div class="kpi-tile">
-              <span class="kpi-label">إجمالي المكافآت المصروفة</span>
-              <span id="kpiRedeemed" class="kpi-value is-green">0</span>
+              <span class="kpi-label">مكافآت مصروفة</span>
+              <span id="kpiRedeemed" class="kpi-value">0</span>
             </div>
           </div>
 
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">أداء فروع عافيتوز</h2>
-                <p class="panel-sub">مقارنة حية بين جميع الفروع وعدد الكاشيرات النشطين</p>
+                <h2 class="panel-title">أداء الفروع</h2>
               </div>
-              <button id="refreshOverviewBtn" type="button" class="btn btn-secondary btn-sm">تحديث البيانات</button>
+              <button id="refreshOverviewBtn" type="button" class="btn btn-secondary btn-sm">تحديث</button>
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -119,15 +123,14 @@
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">مراقبة أداء كل كاشير</h2>
-                <p class="panel-sub">متابعة دقيقة للمسحات المعتمدة، الأختام اليدوية، والمكافآت المصروفة لكل كاشير</p>
+                <h2 class="panel-title">أداء الموظفين</h2>
               </div>
             </div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>الكاشير</th>
+                    <th>الموظف</th>
                     <th>الفرع</th>
                     <th>الدور</th>
                     <th>أختام اليوم</th>
@@ -145,15 +148,12 @@
 
         <!-- VIEW 2: BRANCHES & PROXIMITY NOTIFICATIONS -->
         <section id="view-branches" class="admin-view">
-          <div class="panel">
+          <div class="panel panel-plain">
             <div class="panel-head">
-              <div>
-                <h2 class="panel-title">فروع مطعم عافيتوز ومواقع إشعارات المحفظة (GPS)</h2>
-                <p class="panel-sub">أضف إحداثيات كل فرع ليصل إشعار تلقائي لعملاء المحفظة عند مرورهم بجانب أي فرع!</p>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button id="syncWalletLocsBtn" type="button" class="btn btn-secondary btn-sm">تحديث مواقع الفروع على المحافظ</button>
-                <button id="addBranchBtn" type="button" class="btn btn-primary btn-sm">+ إضافة فرع جديد</button>
+              <p class="panel-sub">أضف موقع كل فرع ليصل إشعار لعملاء المحفظة عند مرورهم بجانبه.</p>
+              <div class="panel-tools">
+                <button id="syncWalletLocsBtn" type="button" class="btn btn-secondary btn-sm">تحديث المواقع في المحافظ</button>
+                <button id="addBranchBtn" type="button" class="btn btn-primary btn-sm">إضافة فرع</button>
               </div>
             </div>
             <div id="branchesGrid" class="branches-grid"></div>
@@ -165,10 +165,9 @@
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">إدارة الكاشيرات وتوزيع الصلاحيات</h2>
-                <p class="panel-sub">لكل كاشير حساب مستقل وفرع محدد وصلاحيات مخصّصة تُراقَب بالكامل في سجل الرقابة</p>
+                <p class="panel-sub">لكل موظف حساب وفرع وصلاحيات خاصة به.</p>
               </div>
-              <button id="addStaffBtn" type="button" class="btn btn-primary btn-sm">+ إضافة كاشير / مدير</button>
+              <button id="addStaffBtn" type="button" class="btn btn-primary btn-sm">إضافة موظف</button>
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -192,16 +191,10 @@
         <!-- VIEW 4: AUDIT LOG -->
         <section id="view-audit" class="admin-view">
           <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">سجل الرقابة والمراقبة الحية</h2>
-                <p class="panel-sub">كل عملية ختم أو صرف أو تعديل مسجلة بالوقت واسم الكاشير والفرع</p>
-              </div>
-            </div>
             <div class="filters-bar">
-              <select id="auditBranchFilter" class="select"><option value="">كل الفروع</option></select>
-              <select id="auditActorFilter" class="select"><option value="">كل الكاشيرات</option></select>
-              <select id="auditActionFilter" class="select">
+              <select id="auditBranchFilter" class="select" aria-label="الفرع"><option value="">كل الفروع</option></select>
+              <select id="auditActorFilter" class="select" aria-label="الموظف"><option value="">كل الكاشيرات</option></select>
+              <select id="auditActionFilter" class="select" aria-label="العملية">
                 <option value="">كل العمليات</option>
                 <option value="stand_approved">اعتماد مسح استاند</option>
                 <option value="stand_stamp">مسح تلقائي</option>
@@ -212,7 +205,7 @@
                 <option value="delete_customer">حذف عميل</option>
                 <option value="login">تسجيل دخول</option>
               </select>
-              <button id="applyAuditFilterBtn" type="button" class="btn btn-dark" style="flex:0 0 auto;">تصفية</button>
+              <button id="applyAuditFilterBtn" type="button" class="btn btn-dark">تصفية</button>
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -220,10 +213,10 @@
                   <tr>
                     <th>الوقت</th>
                     <th>العملية</th>
-                    <th>المنفّذ (الكاشير)</th>
+                    <th>الموظف</th>
                     <th>الفرع</th>
                     <th>العميل</th>
-                    <th>الرصيد بعد</th>
+                    <th>الأختام بعدها</th>
                   </tr>
                 </thead>
                 <tbody id="auditTableBody"></tbody>
@@ -236,13 +229,10 @@
         <section id="view-customers" class="admin-view">
           <div class="panel">
             <div class="panel-head">
-              <div>
-                <h2 class="panel-title">سجل العملاء الموحد عبر جميع الفروع</h2>
-                <p class="panel-sub">بطاقة العميل تجمع أختامه من أي فرع من فروع عافيتوز</p>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <input id="adminCustSearch" type="search" class="input" style="width:240px;" placeholder="بحث بالاسم أو الجوال أو AF-1001...">
-                <a href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel (CSV)</a>
+              <p class="panel-sub">بطاقة العميل تجمع أختامه من جميع الفروع.</p>
+              <div class="panel-tools">
+                <input id="adminCustSearch" type="search" class="input" placeholder="الاسم أو الجوال أو رقم البطاقة" aria-label="بحث في العملاء">
+                <a href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel</a>
               </div>
             </div>
             <div class="table-wrap">
@@ -271,8 +261,8 @@
             <div class="panel no-print">
               <div class="panel-head">
                 <div>
-                  <h2 class="panel-title">إعدادات النظام الموحد</h2>
-                  <p class="panel-sub">تُطبّق تلقائياً على جميع فروع عافيتوز</p>
+                  <h2 class="panel-title">إعدادات البرنامج</h2>
+                  <p class="panel-sub">تُطبّق على جميع الفروع.</p>
                 </div>
               </div>
               <form id="adminSettingsForm" class="form-grid">
@@ -292,10 +282,10 @@
                 </div>
                 <div class="form-2">
                   <div class="field">
-                    <label for="sStandMode" class="field-label">طريقة اعتماد مسح الاستاند</label>
+                    <label for="sStandMode" class="field-label">طريقة تسجيل الختم</label>
                     <select id="sStandMode" class="select">
-                      <option value="secure">آمن: بتفعيل أو موافقة الكاشير (يمنع الغش)</option>
-                      <option value="auto">تلقائي فوري بدون ضغط الكاشير</option>
+                      <option value="secure">بتأكيد الكاشير</option>
+                      <option value="auto">تلقائي بدون تأكيد</option>
                     </select>
                   </div>
                   <div class="field">
@@ -305,7 +295,7 @@
                 </div>
                 <label class="perm-item">
                   <input id="sOncePerDay" type="checkbox" checked>
-                  <span>السماح لكل عميل بمسح الباركود مرة واحدة فقط في اليوم (محمي بقاعدة بيانات MySQL)</span>
+                  <span>ختم واحد فقط لكل عميل في اليوم</span>
                 </label>
                 <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
               </form>
@@ -313,19 +303,20 @@
 
             <div class="panel">
               <div class="no-print" style="margin-bottom:12px;">
-                <h2 class="panel-title">الباركود الموحد لجميع الفروع</h2>
-                <p class="panel-sub">نفس الاستاند يُطبع ويوضع في كل فروع عافيتوز</p>
+                <h2 class="panel-title">استاند الطاولة</h2>
+                <p class="panel-sub">كود واحد يصلح لجميع الفروع.</p>
               </div>
               <article class="stand-poster">
                 <img src="/assets/logo.svg" alt="شعار عافيتوز" class="stand-poster-logo">
                 <h3 id="posterName" class="stand-poster-title">بطاقة ولاء مطعم عافيتوز</h3>
-                <div id="posterOffer" class="stand-poster-offer">اجمع 5 أختام ← الوجبة السادسة مجاناً</div>
+                <div id="posterOffer" class="stand-poster-offer">اجمع 5 أختام
+الوجبة السادسة مجاناً</div>
                 <div id="posterQrBox" class="stand-poster-qr"></div>
-                <p class="stand-poster-foot">كود واحد لجميع فروع عافيتوز — امسح بكاميرا جوالك لتسجيل ختمك اليومي وإضافتها للمحفظة</p>
+                <p class="stand-poster-foot">امسح الكود بكاميرا جوالك لتسجيل ختمك، بدون تحميل تطبيق</p>
               </article>
-              <div class="no-print" style="display:flex; gap:8px; margin-top:14px;">
-                <button id="printStandBtn" type="button" class="btn btn-primary" style="flex:1;">طباعة الاستاند</button>
-                <a id="downloadQrBtn" href="#" download="afiyetuz-unified-stand-qr.png" class="btn btn-secondary">تحميل QR (PNG)</a>
+              <div class="poster-actions no-print">
+                <button id="printStandBtn" type="button" class="btn btn-primary">طباعة</button>
+                <a id="downloadQrBtn" href="#" download="afiyetuz-unified-stand-qr.png" class="btn btn-secondary">تحميل الكود</a>
               </div>
             </div>
           </div>
@@ -339,7 +330,7 @@
     <div class="modal-card">
       <div class="panel-head">
         <h2 id="branchModalTitle" class="panel-title">إضافة فرع جديد</h2>
-        <button type="button" class="btn btn-secondary btn-sm" data-close="branchModal">إغلاق</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-close="branchModal">إغلاق</button>
       </div>
       <form id="branchForm" class="form-grid">
         <input type="hidden" id="bId">
@@ -358,31 +349,31 @@
           <input id="bAddress" type="text" class="input" placeholder="بجوار جولة...">
         </div>
         <div class="field">
-          <label for="bMapsPaste" class="field-label">استخراج الموقع تلقائياً (الصق رابط Google Maps أو الإحداثيات)</label>
-          <div style="display:flex; gap:8px;">
+          <label for="bMapsPaste" class="field-label">رابط Google Maps أو الإحداثيات</label>
+          <div class="inline-form">
             <input id="bMapsPaste" type="text" class="input" dir="ltr" placeholder="https://maps.google.com/?q=15.3694,44.1910">
-            <button id="parseMapsBtn" type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;">استخراج</button>
+            <button id="parseMapsBtn" type="button" class="btn btn-secondary">استخراج</button>
           </div>
         </div>
         <div class="form-2">
           <div class="field">
-            <label for="bLat" class="field-label">خط العرض (Latitude)</label>
+            <label for="bLat" class="field-label">خط العرض</label>
             <input id="bLat" type="number" step="any" class="input" dir="ltr" placeholder="15.369400">
           </div>
           <div class="field">
-            <label for="bLng" class="field-label">خط الطول (Longitude)</label>
+            <label for="bLng" class="field-label">خط الطول</label>
             <input id="bLng" type="number" step="any" class="input" dir="ltr" placeholder="44.191000">
           </div>
         </div>
         <div class="field">
-          <label for="bProxMsg" class="field-label">رسالة إشعار المحفظة عند مرور العميل بجانب الفرع</label>
+          <label for="bProxMsg" class="field-label">رسالة الإشعار عند مرور العميل بجانب الفرع</label>
           <input id="bProxMsg" type="text" class="input" placeholder="أنت بالقرب من مطعم عافيتوز! تفضّل واجمع ختمك اليوم">
         </div>
         <label class="perm-item">
           <input id="bActive" type="checkbox" checked>
           <span>الفرع مفعّل</span>
         </label>
-        <button type="submit" class="btn btn-primary btn-block">حفظ الفرع وتحديث إشعارات الموقع</button>
+        <button type="submit" class="btn btn-primary btn-block">حفظ الفرع</button>
       </form>
     </div>
   </div>
@@ -392,7 +383,7 @@
     <div class="modal-card">
       <div class="panel-head">
         <h2 id="staffModalTitle" class="panel-title">إضافة كاشير جديد</h2>
-        <button type="button" class="btn btn-secondary btn-sm" data-close="staffModal">إغلاق</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-close="staffModal">إغلاق</button>
       </div>
       <form id="staffForm" class="form-grid">
         <input type="hidden" id="stId">
@@ -421,14 +412,14 @@
           </div>
         </div>
         <div class="field">
-          <label for="stPin" class="field-label">الرمز السري PIN (4 أرقام أو أكثر — اتركه فارغاً عند التعديل للإبقاء على الحالي)</label>
-          <input id="stPin" type="password" inputmode="numeric" class="input" dir="ltr" placeholder="••••">
+          <label for="stPin" class="field-label">الرمز السري (6 خانات أو أكثر، واتركه فارغاً لإبقاء الحالي)</label>
+          <input id="stPin" type="password" minlength="6" autocomplete="new-password" inputmode="numeric" class="input" dir="ltr">
         </div>
         <div>
-          <span class="field-label" style="display:block; margin-bottom:8px;">توزيع الصلاحيات الدقيقة لهذا الموظف:</span>
+          <span class="field-label" style="display:block; margin-bottom:4px;">الصلاحيات</span>
           <div class="perms-grid">
             <label class="perm-item"><input type="checkbox" id="pApproveScan" checked><span>اعتماد مسح الاستاند</span></label>
-            <label class="perm-item"><input type="checkbox" id="pManualStamp"><span>إضافة ختم يدوي بدون مسح</span></label>
+            <label class="perm-item"><input type="checkbox" id="pManualStamp"><span>إضافة ختم يدوي</span></label>
             <label class="perm-item"><input type="checkbox" id="pRedeemReward" checked><span>صرف الوجبة المجانية</span></label>
             <label class="perm-item"><input type="checkbox" id="pEditCustomer" checked><span>تعديل اسم/جوال العميل</span></label>
             <label class="perm-item"><input type="checkbox" id="pDeleteCustomer"><span>حذف بطاقة عميل</span></label>
@@ -437,9 +428,9 @@
         </div>
         <label class="perm-item">
           <input id="stActive" type="checkbox" checked>
-          <span>الحساب نشط (يُسمح له بالدخول)</span>
+          <span>الحساب نشط</span>
         </label>
-        <button type="submit" class="btn btn-primary btn-block">حفظ بيانات الموظف والصلاحيات</button>
+        <button type="submit" class="btn btn-primary btn-block">حفظ الموظف</button>
       </form>
     </div>
   </div>

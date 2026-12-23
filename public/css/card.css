@@ -1,763 +1,190 @@
-/* Hallmark · v2.0.0 · custom (Afiyetuz Digital Wallet Pass) · scope: app */
-/* Critique: Crisp mobile-first digital wallet pass silhouette with brand vermilion/terracotta stamp medallions and ticket notch divider. */
+/* Customer loyalty card. */
+
+html:has(.card-page),
+body.card-page { background: #FFFFFF; }
 
 body.card-page {
   min-height: 100dvh;
-  background-color: var(--bg-page);
-  background-image:
-    radial-gradient(circle at 12% 8%, rgba(233, 66, 50, 0.08), transparent 44%),
-    radial-gradient(circle at 88% 85%, rgba(220, 86, 45, 0.09), transparent 48%);
-  padding: max(18px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 14px max(32px, env(safe-area-inset-bottom));
 }
 
 .card-container {
   width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
+  max-width: 440px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
-/* Status banner (just stamped / reward unlocked / offline notice) */
+/* Status banner */
 .status-banner {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 16px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   background: var(--success-soft);
-  border: 1px solid rgba(29, 122, 76, 0.22);
   color: var(--success);
-  font-size: 0.94rem;
-  font-weight: 600;
-  animation: fadeSlideIn 0.35s ease;
-}
-
-.status-banner.is-reward {
-  background: var(--gold-soft);
-  border-color: rgba(200, 138, 30, 0.32);
-  color: #855809;
-}
-
-.status-banner.is-offline {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
-  color: var(--ink-secondary);
-}
-
-.status-banner svg {
-  flex-shrink: 0;
-}
-
-/* Main Wallet Pass Card */
-.wallet-pass {
-  position: relative;
-  border-radius: 26px;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-pass);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
-}
-
-/* Top Pass Header */
-.pass-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 20px 16px;
-  background: var(--bg-surface);
-}
-
-.pass-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.pass-logo {
-  width: 48px;
-  height: 60px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.pass-brand-text {
-  min-width: 0;
-}
-
-.pass-brand-name {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--ink-primary);
-  overflow-wrap: break-word;
-}
-
-.pass-brand-sub {
-  margin: 2px 0 0;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-
-.pass-count-pill {
-  flex-shrink: 0;
-  padding: 7px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-red-soft);
-  border: 1px solid rgba(233, 66, 50, 0.18);
-  color: var(--brand-red-dark);
-  font-size: 0.96rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.pass-count-pill.is-complete {
-  background: var(--gold-soft);
-  border-color: rgba(200, 138, 30, 0.35);
-  color: #855809;
-}
-
-/* Stamp Vault (Dark Warm Espresso Stage) */
-.pass-vault {
-  position: relative;
-  padding: 24px 20px 22px;
-  background-color: var(--bg-espresso);
-  background-image:
-    radial-gradient(ellipse 85% 75% at 50% 0%, rgba(233, 66, 50, 0.24), transparent 72%),
-    radial-gradient(ellipse 70% 60% at 15% 100%, rgba(220, 86, 45, 0.18), transparent 70%);
-  color: var(--ink-on-dark);
-}
-
-.vault-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.vault-title {
-  margin: 0;
   font-size: 0.92rem;
   font-weight: 600;
-  color: var(--ink-on-dark);
+  animation: fadeSlideIn 0.3s ease;
 }
 
-.vault-reward-tag {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #F4B98A;
+.status-banner.is-reward { background: var(--gold-soft); color: var(--gold); }
+.status-banner.is-offline { background: var(--bg-subtle); color: var(--ink-secondary); }
+.status-banner svg { flex-shrink: 0; margin-top: 1px; }
+
+/*
+ * Pass. Drawn to the approved artwork, where the frame is 910 units wide:
+ * --u is one of those units, so the whole card scales as a single drawing.
+ */
+.wallet-pass {
+  --card-ink: #DC562D; /* ornament colour in the logo file */
+  container-type: inline-size;
+  width: 100%;
+  color: #211714;
 }
 
-/* Stamp Medallions Grid */
+.wallet-pass > * { --u: calc(100cqw / 910); --line: calc(5 * var(--u)); --edge: calc(10.24 * var(--u)); }
+
+/*
+ * The logo's own ornament at its own weight. The card edge has that same weight and lies exactly on the
+ * ornament's base line, so the two read as one drawing; 34.06 units is the part that overlaps the card.
+ */
+.pass-ornament { position: relative; z-index: 1; display: block; width: calc(846 * var(--u)); height: auto; margin: 0 auto calc(-34.06 * var(--u)); pointer-events: none; }
+.pass-ornament.is-bottom { margin: calc(-34.06 * var(--u)) auto 0; }
+
+.pass-frame {
+  position: relative;
+  border: var(--edge) solid var(--card-ink);
+  border-radius: calc(32 * var(--u));
+  background: #FFFFFF;
+}
+
+.pass-main { padding: calc(48 * var(--u)) calc(29 * var(--u)) calc(46 * var(--u)); text-align: center; }
+.pass-brand { margin: 0; line-height: 0; }
+.pass-wordmark { width: calc(232 * var(--u)); margin: 0 auto; }
+.pass-brand-sub { margin: calc(4 * var(--u)) 0 0; font-size: max(13px, calc(30 * var(--u))); line-height: 1.6; color: var(--card-ink); }
+.pass-rule { height: 0; margin: calc(28 * var(--u)) 0 calc(32 * var(--u)); border: 0; border-top: max(1px, calc(3 * var(--u))) solid #F0EAE7; }
+
+.pass-count { display: flex; align-items: center; justify-content: space-between; }
+.pass-count-label { font-size: max(13px, calc(30 * var(--u))); color: var(--card-ink); }
+.pass-count-pill { font-size: max(17px, calc(43 * var(--u))); font-weight: 600; line-height: 1.5; }
+
 .stamps-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
-.stamps-grid.cols-6 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(var(--cols, 5), calc(149 * var(--u)));
+  justify-content: center;
+  gap: calc(21.5 * var(--u));
+  margin: calc(28 * var(--u)) 0 calc(34 * var(--u));
 }
 
 .stamp-slot {
   aspect-ratio: 1;
-  border-radius: 50%;
   display: grid;
   place-items: center;
-  position: relative;
-  border: 1.5px dashed rgba(253, 248, 243, 0.28);
-  background: rgba(253, 248, 243, 0.05);
-  color: rgba(253, 248, 243, 0.72);
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 4px;
-}
-
-.stamp-slot.is-final-empty {
-  border-color: rgba(244, 185, 138, 0.52);
-  color: #F4B98A;
-  background: rgba(220, 86, 45, 0.14);
-}
-
-.stamp-slot.is-filled {
-  border: 2.5px solid var(--brand-red);
-  background: #FBF5EE;
-  box-shadow: 0 6px 18px rgba(233, 66, 50, 0.36);
-  padding: 2px;
-}
-
-.stamp-slot.is-gold {
-  border-color: #D89C24;
-  background: #FFF6E2;
-  box-shadow: 0 6px 20px rgba(216, 156, 36, 0.48);
-}
-
-.stamp-dish-img {
-  width: 94%;
-  height: 94%;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(33, 19, 15, 0.25));
-}
-
-.stamp-dish-empty {
-  width: 84%;
-  height: 84%;
-  object-fit: contain;
-  pointer-events: none;
-  opacity: 0.72;
-}
-
-.stamp-check-badge {
-  position: absolute;
-  bottom: -3px;
-  right: -3px;
-  width: 21px;
-  height: 21px;
+  overflow: hidden;
+  border: var(--line) dashed var(--card-ink);
   border-radius: 50%;
-  background: var(--success);
-  color: #FFFFFF;
-  border: 2px solid #FFFFFF;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
-}
-
-.stamp-slot.is-gold .stamp-check-badge {
-  background: #D49822;
-}
-
-.stamp-num-badge {
-  position: absolute;
-  bottom: -4px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  border-radius: 50%;
-  background: var(--bg-espresso);
-  border: 1px solid rgba(253, 248, 243, 0.32);
-  color: rgba(253, 248, 243, 0.85);
-  font-size: 0.72rem;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  line-height: 1;
-}
-
-.stamp-slot.is-final-empty .stamp-num-badge {
-  background: var(--brand-terracotta);
-  border-color: rgba(255, 226, 206, 0.55);
-  color: #FFFFFF;
-}
-
-.stamp-slot.just-earned {
-  animation: stampPop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
-}
-
-@keyframes stampPop {
-  0% { transform: scale(1.65); opacity: 0; }
-  65% { transform: scale(0.92); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-.vault-progress-note {
-  margin: 0;
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: rgba(253, 248, 243, 0.08);
-  border: 1px solid var(--border-on-dark);
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: var(--ink-on-dark);
-  text-align: center;
-}
-
-.vault-progress-note.is-reward-ready {
-  background: linear-gradient(135deg, rgba(200, 138, 30, 0.26), rgba(220, 86, 45, 0.22));
-  border-color: rgba(244, 198, 108, 0.48);
-  color: #FFF4D6;
-  font-weight: 700;
-}
-
-.banked-chip {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(29, 122, 76, 0.25);
-  border: 1px solid rgba(88, 214, 141, 0.35);
-  color: #D5F5E3;
-  font-size: 0.84rem;
+  color: var(--card-ink);
+  font-size: max(14px, calc(36 * var(--u)));
   font-weight: 600;
-  text-align: center;
 }
 
-/* Ticket Notch Perforation */
-.pass-perforation {
-  position: relative;
-  height: 22px;
-  background: var(--bg-surface);
-  display: flex;
-  align-items: center;
-  padding: 0 22px;
+.stamp-slot.is-filled { border-style: solid; }
+.stamp-slot.is-reward { border-width: calc(2 * var(--line)); }
+.stamp-dish-img { width: 104%; max-width: none; pointer-events: none; }
+.stamp-slot.just-earned { animation: stampPress 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+@keyframes stampPress {
+  0% { transform: scale(1.5); opacity: 0; }
+  60% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); }
 }
+
+.vault-progress-note { margin: 0; font-size: max(14px, calc(35 * var(--u))); font-weight: 500; line-height: 1.6; text-wrap: balance; }
+.vault-progress-note.is-reward-ready { font-weight: 700; color: var(--card-ink); }
+.banked-chip { margin: calc(8 * var(--u)) 0 0; font-size: max(13px, calc(31 * var(--u))); font-weight: 600; color: var(--card-ink); text-wrap: balance; }
+.daily-badge { margin: calc(8 * var(--u)) 0 0; font-size: max(13px, calc(29 * var(--u))); color: #766860; }
+
+/* Tear line with a notch cut into each side of the frame */
+.pass-perforation { position: relative; height: 0; margin: 0 calc(16 * var(--u)); border-top: max(1.5px, calc(4 * var(--u))) dashed var(--card-ink); }
 
 .pass-perforation::before,
 .pass-perforation::after {
   content: '';
   position: absolute;
-  top: 50%;
-  width: 22px;
-  height: 22px;
+  top: calc(-26 * var(--u));
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+  border: var(--edge) solid var(--card-ink);
   border-radius: 50%;
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-  transform: translateY(-50%);
-}
-
-.pass-perforation::before { right: -12px; }
-.pass-perforation::after { left: -12px; }
-
-.perforation-line {
-  width: 100%;
-  border-top: 1.5px dashed var(--border-strong);
-}
-
-/* Lower Pass Member Info + Barcode */
-.pass-footer {
-  padding: 6px 20px 22px;
-  background: var(--bg-surface);
-}
-
-.member-meta-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: end;
-  margin-bottom: 16px;
-}
-
-.meta-label {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-  margin-bottom: 2px;
-}
-
-.meta-value {
-  display: block;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  overflow-wrap: break-word;
-}
-
-.meta-serial {
-  font-family: var(--font-mono);
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--brand-red-dark);
-  direction: ltr;
-  text-align: left;
-}
-
-.pass-qr-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 14px;
-  border-radius: var(--radius-md);
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-}
-
-.pass-qr-box {
-  width: 152px;
-  height: 152px;
-  padding: 8px;
-  border-radius: 12px;
   background: #FFFFFF;
-  border: 1px solid var(--border-subtle);
-  display: grid;
-  place-items: center;
 }
 
+.pass-perforation::before { right: calc(-41 * var(--u) - var(--edge)); clip-path: inset(0 50% 0 0); }
+.pass-perforation::after { left: calc(-41 * var(--u) - var(--edge)); clip-path: inset(0 0 0 50%); }
+
+.pass-stub { padding: calc(44 * var(--u)) calc(29 * var(--u)) calc(46 * var(--u)); }
+.member-meta-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+.member-meta-row > :last-child { text-align: left; }
+.meta-label { display: block; font-size: max(12.5px, calc(28 * var(--u))); line-height: 1.6; color: #7D7470; }
+.meta-value { display: block; font-size: max(15px, calc(38 * var(--u))); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+
+.pass-qr { position: relative; width: calc(310 * var(--u)); margin: calc(26 * var(--u)) auto 0; aspect-ratio: 1; color: var(--card-ink); }
+.pass-qr-corners { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pass-qr-box { width: 100%; height: 100%; }
 .pass-qr-box img,
-.pass-qr-box svg {
-  width: 100%;
-  height: 100%;
-}
+.pass-qr-box svg { width: 100%; height: 100%; }
+.pass-qr-caption { margin: calc(30 * var(--u)) 0 0; font-size: max(13.5px, calc(32 * var(--u))); line-height: 1.6; text-align: center; text-wrap: balance; }
 
-.pass-qr-caption {
-  margin: 10px 0 0;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-  text-align: center;
-}
+/* Actions */
+.pass-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pass-actions-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pass-actions .btn { min-height: 50px; }
+.pass-footnote { margin: 4px 0 0; font-size: 0.88rem; color: var(--ink-muted); text-align: center; text-wrap: balance; }
 
-/* Action Buttons Below Wallet Pass */
-.pass-actions {
-  display: grid;
-  gap: 10px;
-}
+.ios-nudge-card { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface); }
+.ios-nudge-icon { width: 46px; height: 46px; border-radius: 11px; border: 1px solid var(--border-subtle); flex-shrink: 0; }
+.ios-nudge-text { font-size: 0.88rem; color: var(--ink-secondary); }
+.ios-nudge-text > strong:first-child { display: block; font-size: 0.95rem; color: var(--ink-primary); }
+.inline-ios-badge { display: inline-flex; vertical-align: middle; margin: 0 2px; color: var(--brand-red); }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  width: 100%;
-  padding: 14px 18px;
-  border-radius: var(--radius-md);
-  font-size: 0.98rem;
-  font-weight: 600;
-  border: 1px solid transparent;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
-}
+/* Branch directory */
+.branches-panel { padding: 18px 20px 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.branches-panel-title { margin: 0 0 4px; font-size: 1rem; font-weight: 700; }
+.branch-mini-list { list-style: none; margin: 0; padding: 0; }
+.branch-mini-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 0.94rem; }
+.branch-mini-item + .branch-mini-item { border-top: 1px solid var(--border-subtle); }
+.branch-mini-sub { font-size: 0.84rem; color: var(--ink-muted); }
+.branch-map-link { padding: 8px 0; color: var(--brand-red-dark); font-size: 0.88rem; font-weight: 600; text-underline-offset: 4px; white-space: nowrap; }
 
-.btn:active {
-  transform: scale(0.985);
-}
+/* Sheets */
+.modal-backdrop { place-items: end center; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.modal-title { margin: 0; font-size: 1.12rem; font-weight: 700; }
+.icon-close { width: 44px; height: 44px; margin: -8px; border: none; border-radius: var(--radius-md); background: transparent; color: var(--ink-secondary); display: grid; place-items: center; flex-shrink: 0; }
+.icon-close:hover { background: var(--bg-subtle); }
+.install-preview-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.install-app-icon { width: 56px; height: 56px; border-radius: 13px; border: 1px solid var(--border-subtle); flex-shrink: 0; }
+.install-preview-title { margin: 0; font-weight: 700; }
+.install-preview-sub { margin: 0; font-size: 0.88rem; color: var(--ink-muted); }
+.install-steps { list-style: none; margin: 0; padding: 0; }
+.install-step { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border-subtle); font-size: 0.94rem; }
+.step-num { min-width: 1.2em; font-weight: 700; color: var(--brand-red); }
+.png-preview-img { width: 100%; max-width: 270px; margin: 0 auto 14px; border-radius: 12px; border: 1px solid var(--border-subtle); }
+.png-hint { margin: 0 0 14px; font-size: 0.9rem; color: var(--ink-secondary); text-align: center; }
 
-.btn-primary {
-  background: var(--brand-red);
-  color: var(--ink-on-dark);
-  box-shadow: 0 6px 18px rgba(233, 66, 50, 0.25);
-}
-
-.btn-primary:hover {
-  background: var(--brand-red-dark);
-}
-
-.btn-secondary {
-  background: var(--bg-surface);
-  color: var(--ink-primary);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
-}
-
-.btn-secondary:hover {
-  background: var(--bg-subtle);
-}
-
-.btn-wallet {
-  background: #121212;
-  color: #FFFFFF;
-  border-color: #2A2A2A;
-  box-shadow: 0 8px 22px rgba(18, 18, 18, 0.22);
-}
-
-.btn-wallet:hover {
-  background: #000000;
-}
-
-.btn-whatsapp {
-  background: var(--success);
-  color: #FFFFFF;
-  box-shadow: 0 6px 18px rgba(29, 122, 76, 0.22);
-}
-
-.btn-whatsapp:hover {
-  background: #16623C;
-}
-
-.ios-nudge-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 15px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1.5px solid rgba(233, 66, 50, 0.28);
-  box-shadow: var(--shadow-sm);
-}
-
-.ios-nudge-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-page);
-  padding: 4px;
-  flex-shrink: 0;
-}
-
-.ios-nudge-text {
-  font-size: 0.86rem;
-  color: var(--ink-secondary);
-  line-height: 1.45;
-}
-
-.ios-nudge-text strong {
-  display: block;
-  color: var(--ink-primary);
-  font-size: 0.92rem;
-  margin-bottom: 2px;
-}
-
-.install-preview-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: var(--bg-espresso);
-  color: var(--ink-on-dark);
-}
-
-.install-app-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  background: var(--bg-page);
-  padding: 5px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-  flex-shrink: 0;
-}
-
-.install-preview-title {
-  margin: 0;
-  font-size: 0.96rem;
-  font-weight: 700;
-}
-
-.install-preview-sub {
-  margin: 2px 0 0;
-  font-size: 0.8rem;
-  color: var(--ink-on-dark-muted);
-}
-
-.inline-ios-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: middle;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--brand-red-soft);
-  color: var(--brand-red-dark);
-  margin: 0 3px;
-}
-
-.pass-footnote {
-  margin: 2px 0 0;
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
-/* Unified Multi-Branch Directory on Customer Card */
-.branches-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
-}
-
-.branches-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.branches-panel-title {
-  margin: 0;
-  font-size: 0.94rem;
-  font-weight: 700;
-}
-
-.branch-tag {
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-red-soft);
-  color: var(--brand-red-dark);
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-.branch-mini-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.branch-mini-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.84rem;
-}
-
-.branch-map-link {
-  color: var(--brand-red-dark);
-  font-weight: 700;
-  font-size: 0.8rem;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.daily-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--success-soft);
-  color: var(--success);
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-
-/* Bottom Sheet / Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(30, 20, 16, 0.56);
-  display: grid;
-  place-items: end center;
-  padding: 16px;
-  z-index: 100;
-}
-
-.modal-sheet {
-  width: 100%;
-  max-width: 430px;
-  max-height: 88dvh;
-  overflow-y: auto;
-  background: var(--bg-surface);
-  border-radius: 22px;
-  padding: 22px 20px;
-  box-shadow: var(--shadow-pass);
-}
-
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.modal-title {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.icon-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-page);
-  color: var(--ink-secondary);
-  display: grid;
-  place-items: center;
-}
-
-.install-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.install-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.92rem;
-}
-
-.step-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--brand-red);
-  color: var(--ink-on-dark);
-  font-size: 0.85rem;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.png-preview-img {
-  width: 100%;
-  max-width: 280px;
-  margin: 0 auto 14px;
-  border-radius: 16px;
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-md);
-}
-
-.png-hint {
-  margin: 0 0 14px;
-  font-size: 0.88rem;
-  color: var(--ink-secondary);
-  text-align: center;
-}
-
-.empty-card-state {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 32px 22px;
-  text-align: center;
-  box-shadow: var(--shadow-md);
-}
-
-.empty-card-state img {
-  width: 96px;
-  margin: 0 auto 16px;
-}
-
-.empty-card-state h1 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-}
-
-.empty-card-state p {
-  margin: 0;
-  color: var(--ink-secondary);
-  font-size: 0.94rem;
-}
-
-.hidden {
-  display: none !important;
-}
+/* No card on this phone */
+.empty-card-state { padding: 12vh 12px 24px; text-align: center; }
+.empty-card-state img { width: 132px; margin: 0 auto 24px; }
+.empty-card-state h1 { margin: 0 0 8px; font-size: 1.45rem; line-height: 1.35; }
+.empty-card-state p { margin: 0 auto; max-width: 34ch; color: var(--ink-secondary); text-wrap: pretty; }
 
 @keyframes fadeSlideIn {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

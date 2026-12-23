@@ -17,6 +17,7 @@
     customers: [],
     lastScannedCustomer: null,
     scannedCameraCustomer: null,
+    scannedVerified: false,
     filter: 'all',
   };
 
@@ -66,7 +67,7 @@
     const rest = s.restaurantName || 'عافيتوز';
     const reward = s.rewardTitle || 'الوجبة السادسة مجاناً';
     const base = (state.publicBaseUrl || window.location.origin).replace(/\/$/, '');
-    const cardUrl = `${base}/card?id=${encodeURIComponent(customer.id)}`;
+    const cardUrl = `${base}/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`;
     const greeting = customer.name ? `أهلاً ${customer.name} في مطعم ${rest}!` : `أهلاً بك في مطعم ${rest}!`;
     const statusLine = stamps >= req
       ? `مبروك! اكتملت أختامك (${stamps}/${req}) وأصبحت «${reward}» جاهزة للصرف!`
@@ -84,7 +85,7 @@
     for (let i = 1; i <= req; i++) {
       html += `<span class="mini-dot${i <= stamps ? (full ? ' is-gold' : ' is-filled') : ''}"></span>`;
     }
-    return `${html}</span> <strong class="tabular">${stamps}/${req}</strong>`;
+    return `${html}</span> <strong class="ratio">${stamps} / ${req}</strong>`;
   }
 
   async function api(url, opts = {}) {
@@ -120,7 +121,16 @@
     document.getElementById('pinInput').focus();
   }
 
+  function setNewPinVisible(visible) {
+    const inp = document.getElementById('newPinInput');
+    document.getElementById('newPinField').classList.toggle('hidden', !visible);
+    inp.required = visible;
+    if (visible) inp.focus();
+    else inp.value = '';
+  }
+
   function showApp() {
+    setNewPinVisible(false);
     document.getElementById('pinGate').classList.add('hidden');
     document.getElementById('appRoot').classList.remove('hidden');
   }
@@ -136,9 +146,11 @@
         body: JSON.stringify({
           username: document.getElementById('usernameInput').value,
           pin: document.getElementById('pinInput').value,
+          newPin: document.getElementById('newPinInput').value,
         }),
       });
       const data = await res.json();
+      if (data.code === 'PIN_CHANGE_REQUIRED') setNewPinVisible(true);
       if (!res.ok || !data.ok) {
         errEl.textContent = data.message || 'اسم المستخدم أو الرمز السري غير صحيح';
         errEl.classList.remove('hidden');
@@ -192,10 +204,10 @@
     document.querySelector('.mode-switch').classList.toggle('hidden', u.role !== 'admin');
 
     document.getElementById('cashierSessionSummary').textContent =
-      `المستخدم: ${u.fullName || ''} (@${u.username || ''}) · الفرع: ${u.branchName || 'جميع الفروع'} · قاعدة البيانات: ${state.dbEngine === 'mysql' ? 'MySQL متصل' : 'وضع محلي'}`;
+      `${u.fullName || ''}، ${u.branchName || 'جميع الفروع'}. التخزين: ${state.dbEngine === 'mysql' ? 'MySQL' : 'محلي'}.`;
 
     document.getElementById('offerSummaryText').textContent =
-      `باركود واحد لجميع الفروع — ${req} أختام ← ${reward}${s.oncePerDay ? ' · مسحة واحدة يومياً لكل عميل' : ''}`;
+      `${req} أختام: ${reward}.${s.oncePerDay ? ' ختم واحد يومياً لكل عميل.' : ''}`;
 
     document.getElementById('statStampsToday').textContent = String(state.stats.stampsToday || 0);
     document.getElementById('statTotalCustomers').textContent = String(state.stats.totalCustomers || 0);
@@ -203,7 +215,7 @@
 
     // Stand Poster preview
     document.getElementById('posterRestName').textContent = `بطاقة ولاء مطعم ${rest}`;
-    document.getElementById('posterOfferPill').textContent = `اجمع ${req} أختام ← ${reward}`;
+    document.getElementById('posterOfferPill').textContent = `اجمع ${req} أختام\n${reward}`;
     if (state.standQrSvg) {
       document.getElementById('standPosterQrBox').innerHTML = state.standQrSvg;
     }
@@ -214,30 +226,22 @@
     // Wallet Status Badges
     const a = state.walletStatus.apple || { ready: false, missing: [] };
     const g = state.walletStatus.google || { ready: false, missing: [] };
-    const aPill = document.getElementById('applePill');
-    aPill.classList.toggle('is-ready', a.ready);
-    aPill.textContent = a.ready ? 'Apple ✓' : 'Apple';
-
-    const gPill = document.getElementById('googlePill');
-    gPill.classList.toggle('is-ready', g.ready);
-    gPill.textContent = g.ready ? 'Google ✓' : 'Google';
-
     const gBadge = document.getElementById('googleStatusBadge');
-    gBadge.textContent = g.ready ? 'مفعّل وجاهز' : 'بانتظار الإعداد';
+    gBadge.textContent = g.ready ? 'مفعّل' : 'غير مفعّل';
     gBadge.classList.toggle('is-ready', g.ready);
     document.getElementById('googleStatusDetail').textContent = g.ready
       ? `Issuer ID: ${g.issuerId}`
       : `المطلوب: ${(g.missing || []).join(' , ')}`;
 
     const aBadge = document.getElementById('appleStatusBadge');
-    aBadge.textContent = a.ready ? 'مفعّل وجاهز' : 'وضع مجاني (أيقونة + واتساب)';
+    aBadge.textContent = a.ready ? 'مفعّل' : 'غير مفعّل';
     aBadge.classList.toggle('is-ready', a.ready);
     document.getElementById('appleStatusDetail').textContent = a.ready
       ? `Pass Type: ${a.passTypeId}`
-      : 'يعمل الآيفون مجاناً عبر تثبيت الأيقونة + واتساب + حفظ الصورة.';
+      : 'يستخدم عملاء الآيفون البطاقة عبر المتصفح حالياً.';
 
     const hBadge = document.getElementById('httpsStatusBadge');
-    hBadge.textContent = state.isHttps ? 'HTTPS جاهز' : 'وضع محلي';
+    hBadge.textContent = state.isHttps ? 'متصل بالإنترنت' : 'شبكة محلية';
     hBadge.classList.toggle('is-ready', state.isHttps);
     document.getElementById('publicUrlDisplay').textContent = state.standUrl || '';
   }
@@ -258,8 +262,8 @@
       armedEl.classList.add('hidden');
       autoEl.classList.remove('hidden');
       document.getElementById('autoModeDesc').textContent = state.settings.oncePerDay !== false
-        ? 'قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه مباشرةً (مسحة واحدة فقط يومياً لكل عميل عبر جميع الفروع).'
-        : 'قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه فوراً.';
+        ? 'يُسجَّل الختم فور مسح العميل للكود، مرة واحدة يومياً في جميع الفروع.'
+        : 'يُسجَّل الختم فور مسح العميل للكود.';
       return;
     }
 
@@ -306,16 +310,17 @@
     box.classList.remove('hidden');
     box.innerHTML = state.pendingRequests.map((r) => `
       <article class="pending-card">
-        <h3 class="pending-title">عميل صوّر الاستاند الآن!</h3>
+        <h3 class="pending-title">عميل بانتظار الختم</h3>
         <p class="pending-meta">
           ${r.isNewCustomer
-            ? `<strong>عميل جديد (أول زيارة)</strong> · جهاز ${esc(r.deviceHint || 'جوال')}`
-            : `<strong>${esc(r.customerName || r.existingCardId)}</strong> (${esc(r.existingCardId)}) · رصيده الحالي ${r.currentStamps}/${reqStamps} · ${esc(r.deviceHint || 'جوال')}`
+            ? `<strong>عميل جديد</strong>، أول زيارة`
+            : `<strong>${esc(r.customerName || r.existingCardId)}</strong>، رصيده <span class="ratio">${r.currentStamps} / ${reqStamps}</span>`
           }
         </p>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-whatsapp" style="flex:1;" data-req-action="approve" data-req-id="${esc(r.id)}">موافقة (+1 ختم)</button>
-          <button type="button" class="btn btn-secondary" data-req-action="reject" data-req-id="${esc(r.id)}">رفض</button>
+        ${r.unverified ? `<p class="unverified-note">بطاقة قديمة غير موثّقة. اسأل العميل عن اسمه أو جواله وطابقه${r.customerPhone ? ` (<span dir="ltr">${esc(r.customerPhone)}</span>)` : ''} قبل الموافقة.</p>` : ''}
+        <div class="pending-actions">
+          <button type="button" class="btn btn-success" data-req-action="approve" data-req-id="${esc(r.id)}">موافقة وإضافة ختم</button>
+          <button type="button" class="btn btn-reject" data-req-action="reject" data-req-id="${esc(r.id)}">رفض</button>
         </div>
       </article>
     `).join('');
@@ -334,13 +339,13 @@
     box.classList.toggle('is-reward', ready);
 
     document.getElementById('scanAlertTitle').textContent = ready
-      ? `مبروك! اكتملت أختام ${customer.id} — ${state.settings.rewardTitle || 'وجبة مجانية'} جاهزة!`
+      ? `المكافأة جاهزة للبطاقة ${customer.id}`
       : extra.isNewCustomer
-        ? `عميل جديد (${customer.id}) — تم إنشاء البطاقة والختم الأول!`
-        : `تمت زيادة ختم البطاقة ${customer.id}!`;
+        ? `بطاقة جديدة ${customer.id} مع الختم الأول`
+        : `أُضيف ختم للبطاقة ${customer.id}`;
 
     document.getElementById('scanAlertMeta').innerHTML =
-      `${renderDots(customer.stamps, req)} · ${esc(customer.deviceHint || 'جوال')} · زيارات: ${customer.totalVisits || 1}`;
+      `${renderDots(customer.stamps, req)} · الزيارات: ${customer.totalVisits || 1}`;
     document.getElementById('quickNameInput').value = customer.name || '';
     document.getElementById('quickPhoneInput').value = customer.phone || '';
     document.getElementById('quickWhatsappBtn').href = buildWhatsAppUrl(customer);
@@ -364,7 +369,7 @@
     });
 
     if (!list.length) {
-      container.innerHTML = '<div class="panel" style="text-align:center; color:var(--ink-muted);">لا توجد بطاقات مطابقة</div>';
+      container.innerHTML = '<div class="list-empty">لا توجد بطاقات مطابقة</div>';
       return;
     }
 
@@ -374,24 +379,20 @@
         <article class="customer-item">
           <div class="customer-item-top">
             <div>
-              <div style="font-weight:700; font-size:0.98rem;">
-                ${esc(c.name || 'عضو بدون اسم')}
-                ${ready ? '<span class="mini-badge is-ready" style="margin-inline-start:6px;">جاهز للمكافأة</span>' : ''}
-              </div>
-              <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:2px;">
-                ${renderDots(c.stamps, req)}
-                ${c.phone ? ` · <span dir="ltr">${esc(c.phone)}</span>` : ''}
-                · ${esc(c.deviceHint || 'جوال')}
-              </div>
+              <div class="customer-name${c.name ? '' : ' is-unnamed'}">${esc(c.name || 'بدون اسم')}</div>
+              <div class="customer-meta"><span class="serial-tag">${esc(c.id)}</span>${c.phone ? ` · <span class="ratio">${esc(c.phone)}</span>` : ''}</div>
             </div>
-            <span class="serial-tag">${esc(c.id)}</span>
+            <div class="customer-stamps">
+              <span>${renderDots(c.stamps, req)}</span>
+              ${ready ? '<span class="mini-badge is-reward">مكافأة جاهزة</span>' : ''}
+            </div>
           </div>
           <div class="customer-actions">
-            ${can('canManualStamp') ? `<button type="button" class="btn btn-primary btn-sm" data-action="stamp" data-id="${esc(c.id)}">+1 ختم</button>` : ''}
-            ${ready && can('canRedeemReward') ? `<button type="button" class="btn btn-gold btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف المجاني</button>` : ''}
-            <a href="${esc(buildWhatsAppUrl(c))}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">واتساب</a>
-            ${can('canEditCustomer') ? `<button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${esc(c.id)}">تعديل</button>` : ''}
-            <a href="/card?id=${encodeURIComponent(c.id)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">البطاقة</a>
+            ${ready && can('canRedeemReward') ? `<button type="button" class="btn btn-gold btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف المكافأة</button>` : ''}
+            ${can('canManualStamp') ? `<button type="button" class="btn btn-soft btn-sm" data-action="stamp" data-id="${esc(c.id)}">إضافة ختم</button>` : ''}
+            <a href="${esc(buildWhatsAppUrl(c))}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">واتساب</a>
+            <a href="/card?id=${encodeURIComponent(c.cardRef || c.id)}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">البطاقة</a>
+            ${can('canEditCustomer') ? `<button type="button" class="btn btn-quiet btn-sm" data-action="edit" data-id="${esc(c.id)}">تعديل</button>` : ''}
             ${can('canDeleteCustomer') ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${esc(c.id)}">حذف</button>` : ''}
           </div>
         </article>
@@ -440,7 +441,7 @@
       const res = await api('/api/stand/arm', { method: 'POST', body: '{}' });
       state.standArm = res.standArm;
       renderStandControl();
-      showToast('الاستاند مفتوح الآن — قدّمه للعميل ليصوّر الكود');
+      showToast('الاستاند مفتوح لمسحة واحدة');
     } catch (err) { showToast(err.message); }
   });
 
@@ -455,6 +456,9 @@
     if (!btn) return;
     const action = btn.getAttribute('data-req-action');
     const reqId = btn.getAttribute('data-req-id');
+    const pending = state.pendingRequests.find((r) => r.id === reqId);
+    if (action === 'approve' && pending && pending.unverified &&
+        !window.confirm(`هل تأكدت أن العميل هو صاحب البطاقة ${pending.existingCardId}؟ الموافقة تربط البطاقة بجواله.`)) return;
     try {
       const res = await api(`/api/stand/requests/${encodeURIComponent(reqId)}/${action}`, { method: 'POST', body: '{}' });
       state.pendingRequests = state.pendingRequests.filter((r) => r.id !== reqId);
@@ -464,7 +468,7 @@
         renderScanAlert(res.customer);
       }
       renderAll();
-      showToast(action === 'approve' ? 'تم اعتماد الختم بنجاح!' : 'تم رفض الطلب');
+      showToast(action === 'approve' ? 'تم تسجيل الختم' : 'تم رفض الطلب');
     } catch (err) { showToast(err.message); }
   });
 
@@ -473,32 +477,42 @@
   // -------------------------------------------------------------------------
   // Mobile Camera QR Scanner (Scan customer's wallet card)
   // -------------------------------------------------------------------------
-  function showCameraCustomer(customer) {
+  function showCameraCustomer(customer, verified = state.scannedVerified) {
     state.scannedCameraCustomer = customer;
+    state.scannedVerified = verified;
+    document.getElementById('scWarning').classList.toggle('hidden', verified);
     const req = Number(state.settings.stampsRequired) || 5;
     const ready = customer.stamps >= req || (customer.bankedRewards || 0) > 0;
     document.getElementById('scannedCustomerCard').classList.remove('hidden');
     document.getElementById('scName').textContent = customer.name || 'عضو عافيتوز';
     document.getElementById('scSerial').textContent = customer.id;
-    document.getElementById('scMeta').innerHTML = `${renderDots(customer.stamps, req)} · زيارات: ${customer.totalVisits || 0}`;
+    document.getElementById('scMeta').innerHTML = `${renderDots(customer.stamps, req)} · الزيارات: ${customer.totalVisits || 0}`;
     document.getElementById('scWhatsappBtn').href = buildWhatsAppUrl(customer);
     document.getElementById('scRedeemBtn').classList.toggle('hidden', !ready);
   }
 
-  function handleScannedQrText(raw) {
+  let lastRejectedCode = { text: '', at: 0 };
+
+  // The server checks the card's secret key; typed serials (manual) are shown as unverified.
+  async function handleScannedQrText(raw, { manual = false } = {}) {
     const text = String(raw || '').trim();
-    const match = text.match(/AF-\d+/i);
-    const id = (match ? match[0] : text).toUpperCase();
-    const found = state.customers.find((c) => c.id.toUpperCase() === id);
-    if (!found) {
-      showToast(`لم يتم العثور على البطاقة: ${id}`);
+    if (!manual && text === lastRejectedCode.text && Date.now() - lastRejectedCode.at < 3000) return false;
+    const match = text.match(/AF-\d+(?:-[0-9A-F]{20}(?![0-9A-Z]))?/i);
+    const code = (match ? match[0] : text).toUpperCase();
+    try {
+      const res = await api('/api/cards/resolve', { method: 'POST', body: JSON.stringify({ code }) });
+      if (!manual && !res.verified && !res.legacy) throw new Error('كود البطاقة غير صالح — اطلب من العميل فتح بطاقته الأصلية');
+      if (navigator.vibrate) navigator.vibrate(100);
+      stopCamera();
+      upsertCustomer(res.customer);
+      showCameraCustomer(res.customer, res.verified);
+      showToast(`تم قراءة البطاقة ${res.customer.id}!`);
+      return true;
+    } catch (err) {
+      lastRejectedCode = { text, at: Date.now() };
+      showToast(err.message);
       return false;
     }
-    if (navigator.vibrate) navigator.vibrate(100);
-    stopCamera();
-    showCameraCustomer(found);
-    showToast(`تم قراءة البطاقة ${found.id}!`);
-    return true;
   }
 
   async function startCamera() {
@@ -531,7 +545,7 @@
           if (detector) {
             try {
               const codes = await detector.detect(video);
-              if (codes.length && codes[0].rawValue && handleScannedQrText(codes[0].rawValue)) return;
+              if (codes.length && codes[0].rawValue && await handleScannedQrText(codes[0].rawValue)) return;
             } catch {}
           } else if (window.jsQR) {
             canvas.width = video.videoWidth;
@@ -539,9 +553,10 @@
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const code = window.jsQR(imgData.data, imgData.width, imgData.height);
-            if (code && code.data && handleScannedQrText(code.data)) return;
+            if (code && code.data && await handleScannedQrText(code.data)) return;
           }
         }
+        if (!cameraStream) return;
         scanRafId = requestAnimationFrame(scanFrame);
       };
       scanRafId = requestAnimationFrame(scanFrame);
@@ -573,7 +588,7 @@
 
   document.getElementById('manualSerialForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    handleScannedQrText(document.getElementById('manualSerialInput').value);
+    handleScannedQrText(document.getElementById('manualSerialInput').value, { manual: true });
   });
 
   document.getElementById('scAddStampBtn').addEventListener('click', () => {
@@ -643,7 +658,9 @@
     }
 
     if (action === 'redeem') {
-      if (!window.confirm(`تأكيد صرف «${state.settings.rewardTitle || 'الوجبة المجانية'}» للعميل ${c.name || c.id}؟`)) return;
+      const scanned = state.scannedCameraCustomer && state.scannedCameraCustomer.id === id;
+      const caution = scanned && !state.scannedVerified ? 'تنبيه: لم يتم التحقق من هوية صاحب البطاقة.\n' : '';
+      if (!window.confirm(`${caution}تأكيد صرف «${state.settings.rewardTitle || 'الوجبة المجانية'}» للعميل ${c.name || c.id}؟`)) return;
       try {
         const res = await api(`/api/customers/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: '{}' });
         upsertCustomer(res.customer);
@@ -738,7 +755,7 @@
       state.pendingRequests.unshift(req);
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
       renderPendingRequests();
-      showToast('عميل صوّر الاستاند الآن! اضغط موافقة لتسجيل الختم');
+      showToast('عميل جديد بانتظار موافقتك');
     });
     eventSource.addEventListener('scan_request_resolved', (e) => {
       const p = JSON.parse(e.data);

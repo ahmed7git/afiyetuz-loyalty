@@ -19,12 +19,12 @@
   let toastTimer = null;
 
   const VIEW_TITLES = {
-    overview: 'نظرة عامة ومراقبة الفروع',
-    branches: 'إدارة الفروع وإشعارات القرب (GPS)',
-    staff: 'إدارة الكاشيرات وتوزيع الصلاحيات',
-    audit: 'سجل الرقابة والمراقبة الحية',
-    customers: 'سجل العملاء الموحد عبر الفروع',
-    settings: 'الباركود الموحد وإعدادات النظام',
+    overview: 'نظرة عامة',
+    branches: 'الفروع',
+    staff: 'الموظفون والصلاحيات',
+    audit: 'سجل العمليات',
+    customers: 'العملاء',
+    settings: 'الاستاند والإعدادات',
   };
 
   const ROLE_LABELS = {
@@ -131,23 +131,23 @@
     document.getElementById('addStaffBtn').classList.toggle('hidden', !isAdmin);
 
     const dbChip = document.getElementById('dbEngineChip');
-    dbChip.textContent = state.dbEngine === 'mysql' ? 'MySQL متصل ✓' : 'تخزين محلي (أضف MySQL)';
+    dbChip.textContent = state.dbEngine === 'mysql' ? 'MySQL متصل' : 'تخزين محلي';
     dbChip.className = `chip ${state.dbEngine === 'mysql' ? 'is-ok' : 'is-warn'}`;
 
     const dailyChip = document.getElementById('dailyRuleChip');
-    dailyChip.textContent = s.oncePerDay ? 'قفل: مسحة واحدة يومياً ✓' : 'المسح اليومي مفتوح';
+    dailyChip.textContent = s.oncePerDay ? 'ختم واحد يومياً' : 'أختام بلا حد يومي';
     dailyChip.className = `chip ${s.oncePerDay ? 'is-ok' : 'is-warn'}`;
 
     const gChip = document.getElementById('googleWalletChip');
-    gChip.textContent = state.walletStatus.google.ready ? 'Google Wallet ✓' : 'Google Wallet (بانتظار المفتاح)';
+    gChip.textContent = state.walletStatus.google.ready ? 'Google Wallet' : 'Google Wallet غير مفعّل';
     gChip.className = `chip ${state.walletStatus.google.ready ? 'is-ok' : ''}`;
 
     const aChip = document.getElementById('appleWalletChip');
     aChip.textContent = !state.walletStatus.apple.ready
-      ? 'Apple Wallet (اختياري)'
+      ? 'Apple Wallet غير مفعّل'
       : state.walletStatus.apple.mode === 'walletwallet'
-        ? 'Apple Wallet ✓ (WalletWallet)'
-        : 'Apple Wallet ✓';
+        ? 'Apple Wallet عبر WalletWallet'
+        : 'Apple Wallet';
     aChip.className = `chip ${state.walletStatus.apple.ready ? 'is-ok' : ''}`;
 
     document.getElementById('kpiToday').textContent = String(st.stampsToday || 0);
@@ -164,36 +164,36 @@
             <td><strong>${esc(b.name)}</strong></td>
             <td>${esc(b.city || '—')}</td>
             <td class="tabular">${b.activeCashiers}</td>
-            <td class="tabular" style="color:var(--brand-red); font-weight:700;">${b.stampsToday}</td>
+            <td class="tabular ${b.stampsToday ? 'is-key' : 'is-zero'}">${b.stampsToday}</td>
             <td class="tabular">${b.totalStamps}</td>
             <td class="tabular">${b.totalRedeemed}</td>
             <td><span class="chip ${b.isActive ? 'is-ok' : 'is-danger'}">${b.isActive ? 'نشط' : 'متوقف'}</span></td>
           </tr>
         `).join('')
-      : '<tr><td colspan="7" style="text-align:center; color:var(--ink-muted);">لا توجد فروع بعد</td></tr>';
+      : '<tr><td colspan="7" class="is-empty">لا توجد فروع بعد</td></tr>';
 
     const cp = (state.analytics && state.analytics.cashierPerformance) || [];
     document.getElementById('cashierPerfBody').innerHTML = cp.length
       ? cp.map((c) => `
           <tr>
-            <td><strong>${esc(c.fullName)}</strong> <span style="color:var(--ink-muted); font-size:0.8rem;" dir="ltr">@${esc(c.username)}</span></td>
+            <td><strong>${esc(c.fullName)}</strong> <span class="sub-id">@${esc(c.username)}</span></td>
             <td>${esc(c.branchName || 'جميع الفروع')}</td>
-            <td><span class="chip">${ROLE_LABELS[c.role] || c.role}</span></td>
-            <td class="tabular" style="color:var(--brand-red); font-weight:700;">${c.stampsToday}</td>
+            <td>${ROLE_LABELS[c.role] || esc(c.role)}</td>
+            <td class="tabular ${c.stampsToday ? 'is-key' : 'is-zero'}">${c.stampsToday}</td>
             <td class="tabular">${c.approvedScans}</td>
             <td class="tabular">${c.manualStamps > 0 ? `<span class="chip is-warn">${c.manualStamps}</span>` : '0'}</td>
             <td class="tabular">${c.rewardsRedeemed}</td>
-            <td>${formatTime(c.lastActionAt || c.lastLoginAt)}</td>
+            <td class="nowrap">${formatTime(c.lastActionAt || c.lastLoginAt)}</td>
           </tr>
         `).join('')
-      : '<tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">لا يوجد كاشيرات بعد</td></tr>';
+      : '<tr><td colspan="8" class="is-empty">لا يوجد كاشيرات بعد</td></tr>';
   }
 
   function renderBranches() {
     const grid = document.getElementById('branchesGrid');
     const isAdmin = state.user && state.user.role === 'admin';
     if (!state.branches.length) {
-      grid.innerHTML = '<p style="color:var(--ink-muted);">لم يتم إضافة فروع بعد.</p>';
+      grid.innerHTML = '<p class="panel-sub">لم يتم إضافة فروع بعد.</p>';
       return;
     }
     grid.innerHTML = state.branches.map((b) => {
@@ -207,14 +207,19 @@
             </div>
             <span class="chip ${b.isActive ? 'is-ok' : 'is-danger'}">${b.isActive ? 'مفعّل' : 'موقوف'}</span>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <span class="chip ${hasGps ? 'is-ok' : 'is-warn'}">${hasGps ? `GPS مفعّل (${Number(b.latitude).toFixed(4)}, ${Number(b.longitude).toFixed(4)})` : 'أضف GPS لتفعيل إشعارات القرب'}</span>
-            ${hasGps ? `<a href="https://maps.google.com/?q=${b.latitude},${b.longitude}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">عرض على الخريطة</a>` : ''}
-          </div>
-          <div class="branch-prox"><strong>نص إشعار القرب:</strong> ${esc(b.proximityMessage || '—')}</div>
+          <dl class="branch-facts">
+            <div>
+              <dt>الموقع</dt>
+              <dd>${hasGps ? `<a href="https://maps.google.com/?q=${b.latitude},${b.longitude}" target="_blank" rel="noopener">عرض على الخريطة</a>` : '<span class="is-missing">غير محدد، لن تصل إشعارات القرب</span>'}</dd>
+            </div>
+            <div>
+              <dt>رسالة الإشعار</dt>
+              <dd>${esc(b.proximityMessage || '—')}</dd>
+            </div>
+          </dl>
           ${isAdmin ? `
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" data-edit-branch="${b.id}">تعديل الفرع والموقع</button>
+            <div class="branch-actions">
+              <button type="button" class="btn btn-quiet btn-sm" data-edit-branch="${b.id}">تعديل</button>
               <button type="button" class="btn btn-danger-ghost btn-sm" data-del-branch="${b.id}">حذف</button>
             </div>
           ` : ''}
@@ -240,21 +245,21 @@
         ? '<span class="chip is-ok">كامل الصلاحيات</span>'
         : Object.entries(permNames)
             .filter(([k]) => u.permissions && u.permissions[k])
-            .map(([, label]) => `<span class="chip" style="margin:2px;">${label}</span>`)
+            .map(([, label]) => `<span class="chip">${label}</span>`)
             .join('') || '<span style="color:var(--ink-muted);">بدون صلاحيات</span>';
 
       return `
         <tr>
           <td><strong>${esc(u.fullName)}</strong></td>
           <td dir="ltr" style="text-align:right; font-family:var(--font-mono);">${esc(u.username)}</td>
-          <td><span class="chip">${ROLE_LABELS[u.role] || u.role}</span></td>
+          <td>${ROLE_LABELS[u.role] || esc(u.role)}</td>
           <td>${esc(u.branchName || 'جميع الفروع')}</td>
-          <td>${pTags}</td>
+          <td><div class="chip-set">${pTags}</div></td>
           <td><span class="chip ${u.isActive ? 'is-ok' : 'is-danger'}">${u.isActive ? 'نشط' : 'موقوف'}</span></td>
           <td>
             ${isAdmin ? `
-              <div style="display:flex; gap:6px;">
-                <button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${u.id}">تعديل</button>
+              <div class="row-actions">
+                <button type="button" class="btn btn-quiet btn-sm" data-edit-staff="${u.id}">تعديل</button>
                 ${u.id !== state.user.id ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-del-staff="${u.id}">حذف</button>` : ''}
               </div>
             ` : '—'}
@@ -267,7 +272,7 @@
   function renderAuditLogs(logs = state.auditLogs) {
     const tbody = document.getElementById('auditTableBody');
     if (!logs.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-muted);">لا توجد عمليات مسجلة مطابقة</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="is-empty">لا توجد عمليات مسجلة مطابقة</td></tr>';
       return;
     }
     tbody.innerHTML = logs.map((l) => {
@@ -276,7 +281,7 @@
         : '';
       return `
         <tr>
-          <td style="white-space:nowrap;">${formatTime(l.createdAt)}</td>
+          <td class="nowrap">${formatTime(l.createdAt)}</td>
           <td><span class="chip ${chipCls}">${ACTION_LABELS[l.action] || esc(l.action)}</span></td>
           <td><strong>${esc(l.actorName || '—')}</strong></td>
           <td>${esc(l.branchName || '—')}</td>
@@ -296,7 +301,7 @@
     });
     const tbody = document.getElementById('adminCustomersBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--ink-muted);">لا يوجد عملاء مطابقون</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="is-empty">لا يوجد عملاء مطابقون</td></tr>';
       return;
     }
     tbody.innerHTML = rows.map((c) => {
@@ -306,15 +311,15 @@
           <td><span class="serial">${esc(c.id)}</span></td>
           <td><strong>${esc(c.name || '—')}</strong></td>
           <td dir="ltr" style="text-align:right;">${esc(c.phone || '—')}</td>
-          <td class="tabular"><strong>${c.stamps} / ${req}</strong> ${ready ? '<span class="chip is-ok">جاهز</span>' : ''}</td>
+          <td class="tabular"><strong class="ratio">${c.stamps} / ${req}</strong> ${ready ? '<span class="chip is-warn">مكافأة جاهزة</span>' : ''}</td>
           <td class="tabular">${c.totalVisits || 0}</td>
           <td class="tabular">${c.rewardsRedeemed || 0}</td>
-          <td>${esc(c.deviceHint || 'جوال')}</td>
+          <td class="nowrap">${esc(c.deviceHint || 'جوال')}</td>
           <td>
-            <div style="display:flex; gap:5px;">
-              <button type="button" class="btn btn-primary btn-sm" data-cust-action="stamp" data-id="${esc(c.id)}">+1</button>
+            <div class="row-actions">
+              <button type="button" class="btn btn-soft btn-sm" data-cust-action="stamp" data-id="${esc(c.id)}">ختم</button>
               ${ready ? `<button type="button" class="btn btn-gold btn-sm" data-cust-action="redeem" data-id="${esc(c.id)}">صرف</button>` : ''}
-              <a href="/card?id=${encodeURIComponent(c.id)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">البطاقة</a>
+              <a href="/card?id=${encodeURIComponent(c.cardRef || c.id)}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">البطاقة</a>
               ${state.user.role === 'admin' ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-cust-action="delete" data-id="${esc(c.id)}">حذف</button>` : ''}
             </div>
           </td>
@@ -333,7 +338,7 @@
     document.getElementById('sOncePerDay').checked = s.oncePerDay !== false;
 
     document.getElementById('posterName').textContent = `بطاقة ولاء مطعم ${s.restaurantName || 'عافيتوز'}`;
-    document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 5} أختام ← ${s.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+    document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 5} أختام\n${s.rewardTitle || 'الوجبة السادسة مجاناً'}`;
     if (state.standQrSvg) document.getElementById('posterQrBox').innerHTML = state.standQrSvg;
     if (state.standQrDataUrl) document.getElementById('downloadQrBtn').href = state.standQrDataUrl;
 
@@ -375,9 +380,15 @@
         body: JSON.stringify({
           username: document.getElementById('loginUsername').value,
           pin: document.getElementById('loginPin').value,
+          newPin: document.getElementById('loginNewPin').value,
         }),
       });
       const data = await res.json();
+      if (data.code === 'PIN_CHANGE_REQUIRED') {
+        document.getElementById('loginNewPinField').classList.remove('hidden');
+        document.getElementById('loginNewPin').required = true;
+        document.getElementById('loginNewPin').focus();
+      }
       if (!res.ok || !data.ok) {
         err.textContent = data.message || 'بيانات الدخول غير صحيحة';
         err.classList.remove('hidden');
@@ -388,6 +399,11 @@
         err.classList.remove('hidden');
         return;
       }
+      const newPinInput = document.getElementById('loginNewPin');
+      newPinInput.value = '';
+      newPinInput.required = false;
+      document.getElementById('loginPin').value = '';
+      document.getElementById('loginNewPinField').classList.add('hidden');
       showShell();
       await loadOverview();
     } catch {

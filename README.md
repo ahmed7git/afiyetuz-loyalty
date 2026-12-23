@@ -9,9 +9,17 @@
 ---
 
 ## روابط النظام على Alwaysdata
-* **لوحة الأدمن:** `https://wicmn.alwaysdata.net/afiyetuz/admin` *(الافتراضي: `admin` / `1234`)*
-* **تطبيق الكاشير:** `https://wicmn.alwaysdata.net/afiyetuz/cashier` *(الافتراضي: `cashier1` / `1234`)*
+* **لوحة الأدمن:** `https://wicmn.alwaysdata.net/afiyetuz/admin` *(المستخدم: `admin`)*
+* **تطبيق الكاشير:** `https://wicmn.alwaysdata.net/afiyetuz/cashier` *(المستخدم: `cashier1`)*
 * **الباركود الموحد لجميع الفروع:** `https://wicmn.alwaysdata.net/afiyetuz/scan`
+
+---
+
+## الرموز السرية والبطاقات
+* **أول تشغيل:** يُستخدم `ADMIN_PIN` و`CASHIER_PIN` إن كانا قويين (6 خانات أو أكثر وغير متسلسلين). وإلا يولّد الخادم رمزاً عشوائياً ويطبعه مرة واحدة في سجل التشغيل.
+* **بعد أول تشغيل:** تُغيَّر الرموز من لوحة الأدمن، وتغييرها ينهي جلسات الموظف. من يستخدم رمزاً شائعاً مثل `1234` يُطلب منه تغييره عند الدخول.
+* **رمز البطاقة:** كود QR ورابط البطاقة يحملان رمزاً سرياً (`AF-1001-…`)، والرقم وحده لا يفتح البطاقة.
+* **البطاقات الصادرة قبل هذا التحديث:** يمسح العميل باركود الاستاند، فيطابق الكاشير هويته ويوافق، أو يرسل له الكاشير رابطه الجديد عبر واتساب.
 
 ---
 
@@ -21,8 +29,8 @@
 2. افتح **`Web → Sites`** ← اضغط التعديل (⚙️) على موقع **`wicmn.alwaysdata.net/afiyetuz`** ← أضف في **`Environment variables`** (كل سطر متغير):
    ```text
    PUBLIC_URL=https://wicmn.alwaysdata.net/afiyetuz
-   ADMIN_PIN=1234
-   CASHIER_PIN=1234
+   ADMIN_PIN=رمز_قوي_من_6_خانات_أو_أكثر
+   CASHIER_PIN=رمز_قوي_آخر
    MYSQL_HOST=mysql-wicmn.alwaysdata.net
    MYSQL_PORT=3306
    MYSQL_USER=wicmn

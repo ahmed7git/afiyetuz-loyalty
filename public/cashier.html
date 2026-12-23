@@ -15,17 +15,28 @@
 </head>
 <body class="cashier-page">
   <!-- Cashier Login Gate (Username + PIN per Cashier / Branch) -->
-  <section id="pinGate" class="pin-gate">
-    <div class="pin-card">
-      <img src="/assets/logo.svg" alt="شعار عافيتوز" class="pin-logo">
-      <h1 class="pin-title">كاشير مطعم عافيتوز</h1>
-      <p class="pin-sub">أدخل حساب الكاشير الخاص بفرعك (الافتراضي: cashier1 / 1234)</p>
-      <form id="pinForm" class="form-stack">
-        <input id="usernameInput" type="text" class="input" dir="ltr" value="cashier1" placeholder="اسم المستخدم (مثل cashier1)" autocomplete="username" required>
-        <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" class="pin-input" placeholder="••••" required>
-        <p id="pinError" class="pin-error hidden"></p>
-        <button type="submit" class="btn btn-primary btn-block btn-xl">دخول الكاشير</button>
-        <a href="/admin" class="btn btn-secondary btn-block">دخول لوحة الإدارة (الأدمن)</a>
+  <section id="pinGate" class="gate">
+    <div class="ornament is-bottom" aria-hidden="true"></div>
+    <div class="gate-card">
+      <img src="/assets/logo.svg" alt="عافيتوز" class="gate-logo">
+      <h1 class="gate-title">تطبيق الكاشير</h1>
+      <p class="gate-sub">ادخل بحسابك في فرعك</p>
+      <form id="pinForm" class="gate-form">
+        <div class="field">
+          <label for="usernameInput" class="field-label">اسم المستخدم</label>
+          <input id="usernameInput" type="text" class="input" dir="ltr" value="cashier1" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="pinInput" class="field-label">الرمز السري</label>
+          <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" class="input pin-input" dir="ltr" required>
+        </div>
+        <div id="newPinField" class="field hidden">
+          <label for="newPinInput" class="field-label">الرمز السري الجديد (6 خانات أو أكثر)</label>
+          <input id="newPinInput" type="password" minlength="6" autocomplete="new-password" class="input pin-input" dir="ltr">
+        </div>
+        <p id="pinError" class="gate-error hidden" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block btn-xl">دخول</button>
+        <a href="/admin" class="btn btn-quiet btn-block">لوحة الإدارة</a>
       </form>
     </div>
   </section>
@@ -41,11 +52,7 @@
             <p id="headerBranchInfo" class="brand-sub">الفرع الرئيسي</p>
           </div>
         </div>
-        <div class="wallet-pills">
-          <a id="adminShortcutBtn" href="/admin" class="btn btn-dark btn-sm hidden">لوحة الإدارة</a>
-          <span id="applePill" class="mini-badge">Apple</span>
-          <span id="googlePill" class="mini-badge">Google</span>
-        </div>
+        <a id="adminShortcutBtn" href="/admin" class="btn btn-secondary btn-sm hidden">لوحة الإدارة</a>
       </div>
     </header>
 
@@ -55,14 +62,14 @@
         <div class="stats-strip">
           <div class="stat-tile">
             <span class="stat-label">أختام اليوم</span>
-            <span id="statStampsToday" class="stat-value is-brand">0</span>
+            <span id="statStampsToday" class="stat-value">0</span>
           </div>
           <div class="stat-tile">
             <span class="stat-label">العملاء</span>
             <span id="statTotalCustomers" class="stat-value">0</span>
           </div>
           <div class="stat-tile">
-            <span class="stat-label">وجبات جاهزة</span>
+            <span class="stat-label">مكافآت جاهزة</span>
             <span id="statReadyRewards" class="stat-value is-gold">0</span>
           </div>
         </div>
@@ -72,62 +79,48 @@
 
         <!-- Single Printed Stand Controller -->
         <div class="panel">
-          <h2 class="panel-title">التحكم في استاند الكاونتر المطبوع</h2>
-          <p id="offerSummaryText" class="panel-sub">كود واحد ثابت على الاستاند — 5 أختام ← الوجبة السادسة مجاناً</p>
+          <h2 class="panel-title">استاند الأختام</h2>
+          <p id="offerSummaryText" class="panel-sub"></p>
 
           <div class="mode-switch" role="group" aria-label="وضع تشغيل الاستاند">
-            <button type="button" class="mode-btn is-active" data-stand-mode="secure">وضع آمن (بتأكيد الكاشير)</button>
-            <button type="button" class="mode-btn" data-stand-mode="auto">وضع تلقائي مباشر (بدون كاشير)</button>
+            <button type="button" class="mode-btn is-active" data-stand-mode="secure">بتأكيد الكاشير</button>
+            <button type="button" class="mode-btn" data-stand-mode="auto">تلقائي</button>
           </div>
 
           <!-- Secure Mode: Idle -->
-          <div id="standIdleView" class="qr-stage">
-            <button id="armStandBtn" type="button" class="btn btn-primary btn-block btn-xl">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                <polyline points="9 12 11 14 15 10"/>
-              </svg>
-              <span>تفعيل الاستاند للعميل التالي (+1 ختم)</span>
-            </button>
-            <p style="margin:12px 0 0; font-size:0.84rem; color:var(--ink-secondary);">
-              اضغط الزر ثم قدّم الاستاند المطبوع للعميل — يُقفل تلقائياً فور مسحة واحدة!
-              <br>
-              <span style="color:var(--ink-muted);">(وحتى لو نسيت الضغط وصوّر العميل الاستاند، سيصلك إشعار «موافقة» فوري هنا!)</span>
-            </p>
-            <div class="action-row" style="margin-top:12px;">
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">تجربة مسح الاستاند</a>
-              <button id="goToStandPrintBtn" type="button" class="btn btn-secondary btn-sm">طباعة استاند الكود الثابت</button>
+          <div id="standIdleView" class="stand-state">
+            <button id="armStandBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الاستاند للعميل التالي</button>
+            <p class="stand-hint">يُقفل بعد مسحة واحدة. وإذا مسح العميل الكود قبل فتحه، يصلك طلب موافقة هنا.</p>
+            <div class="stand-links">
+              <button id="goToStandPrintBtn" type="button" class="btn btn-quiet btn-sm">طباعة الاستاند</button>
+              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">تجربة المسح</a>
             </div>
           </div>
 
           <!-- Secure Mode: Armed & Ready for 1 Scan -->
-          <div id="standArmedView" class="stand-armed-box hidden">
-            <h3 class="stand-armed-title">الاستاند مفتوح الآن لمسحة واحدة!</h3>
-            <p style="margin:0 0 14px; font-size:0.9rem; color:var(--ink-primary);">قدّم الاستاند المطبوع للعميل ليصوّر الكود بكاميرا جواله</p>
+          <div id="standArmedView" class="stand-state hidden">
+            <h3 class="stand-armed-title">الاستاند مفتوح لمسحة واحدة</h3>
+            <p class="panel-sub">اطلب من العميل مسح الكود بكاميرا جواله.</p>
             <div class="countdown-bar">
               <div class="countdown-row">
-                <span>يُقفل تلقائياً بعد أول مسح أو انتهاء الوقت</span>
+                <span>يُقفل بعد</span>
                 <span id="countdownLabel" class="tabular">90 ث</span>
               </div>
               <div class="track"><div id="countdownFill" class="fill"></div></div>
             </div>
             <div class="action-row">
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">تجربة مسح الاستاند</a>
-              <button id="disarmStandBtn" type="button" class="btn btn-danger-ghost btn-sm">إغلاق الاستاند الآن</button>
+              <button id="disarmStandBtn" type="button" class="btn btn-secondary grow">إغلاق الاستاند</button>
+              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet">تجربة المسح</a>
             </div>
           </div>
 
           <!-- Auto Mode: Zero-Click Instant Stamping -->
-          <div id="standAutoView" class="stand-auto-box hidden">
-            <div style="font-weight:700; font-size:1.05rem; color:var(--success); margin-bottom:6px;">
-              الاستاند يعمل تلقائياً بدون الحاجة لجوال الكاشير!
-            </div>
-            <p id="autoModeDesc" style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
-              فقط قدّم الاستاند المطبوع للعميل ليصوّره فيزيد ختمه مباشرةً (ختم واحد لكل جوال كل 6 ساعات).
-            </p>
-            <div class="action-row">
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-primary btn-sm">تجربة مسح الاستاند الآن</a>
-              <button id="goToStandPrintBtn2" type="button" class="btn btn-secondary btn-sm">طباعة استاند الكود الثابت</button>
+          <div id="standAutoView" class="stand-state hidden">
+            <h3 class="stand-armed-title">الاستاند يعمل تلقائياً</h3>
+            <p id="autoModeDesc" class="stand-hint"></p>
+            <div class="stand-links">
+              <button id="goToStandPrintBtn2" type="button" class="btn btn-quiet btn-sm">طباعة الاستاند</button>
+              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">تجربة المسح</a>
             </div>
           </div>
         </div>
@@ -138,12 +131,12 @@
           <div id="scanAlertMeta" class="scan-alert-meta"></div>
 
           <form id="quickProfileForm" class="form-stack">
-            <input id="quickNameInput" type="text" class="input" placeholder="اسم العميل (اختياري)">
-            <input id="quickPhoneInput" type="tel" class="input" dir="ltr" placeholder="رقم الجوال (اختياري)">
-            <div class="action-row" style="justify-content:stretch;">
-              <button type="submit" class="btn btn-primary" style="flex:1;">حفظ الاسم</button>
-              <a id="quickWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">إرسال واتساب</a>
-              <button id="quickRedeemBtn" type="button" class="btn btn-gold hidden">صرف المجاني</button>
+            <input id="quickNameInput" type="text" class="input" placeholder="اسم العميل" aria-label="اسم العميل">
+            <input id="quickPhoneInput" type="tel" class="input" dir="ltr" placeholder="رقم الجوال" aria-label="رقم الجوال">
+            <div class="action-row">
+              <button id="quickRedeemBtn" type="button" class="btn btn-gold grow hidden">صرف المكافأة</button>
+              <button type="submit" class="btn btn-dark grow">حفظ الاسم</button>
+              <a id="quickWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">واتساب</a>
             </div>
           </form>
         </div>
@@ -152,42 +145,41 @@
       <!-- VIEW 2: SCAN CUSTOMER WALLET PASS (CASHIER PHONE CAMERA) -->
       <section id="view-scan" class="view-section">
         <div class="panel">
-          <h2 class="panel-title">مسح بطاقة العميل بالكاميرا</h2>
-          <p class="panel-sub">عند صرف الوجبة المجانية أو إضافة ختم يدوي: امسح كود بطاقة العميل بكاميرا جوالك</p>
+          <h2 class="panel-title">مسح بطاقة العميل</h2>
+          <p class="panel-sub">لصرف مكافأة أو إضافة ختم يدوي</p>
 
           <div class="camera-box">
             <video id="cameraVideo" playsinline muted class="hidden"></video>
             <div id="cameraReticle" class="camera-reticle hidden"></div>
             <div id="cameraPlaceholder" class="camera-placeholder">
-              اضغط الزر بالأسفل لفتح كاميرا جوالك ومسح كود بطاقة العميل
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 12h10"/></svg>
+              <span>وجّه الكاميرا نحو كود البطاقة</span>
             </div>
           </div>
-
-          <div style="margin-top:12px;">
-            <button id="toggleCameraBtn" type="button" class="btn btn-primary btn-block">فتح الكاميرا للمسح</button>
-          </div>
+          <button id="toggleCameraBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الكاميرا للمسح</button>
           <canvas id="scanCanvas" class="hidden"></canvas>
         </div>
 
         <div class="panel">
-          <h3 class="panel-title">أو أدخل رقم البطاقة يدوياً</h3>
-          <form id="manualSerialForm" style="display:flex; gap:8px; margin-top:8px;">
-            <input id="manualSerialInput" type="text" class="input" dir="ltr" placeholder="AF-1001">
-            <button type="submit" class="btn btn-dark" style="white-space:nowrap;">بحث</button>
+          <label for="manualSerialInput" class="panel-title">أو اكتب رقم البطاقة</label>
+          <form id="manualSerialForm" class="inline-form">
+            <input id="manualSerialInput" type="text" class="input" dir="ltr" placeholder="AF-1001" autocapitalize="characters">
+            <button type="submit" class="btn btn-dark">بحث</button>
           </form>
 
-          <div id="scannedCustomerCard" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
-            <div class="customer-item-top" style="margin-bottom:10px;">
+          <div id="scannedCustomerCard" class="scanned-card hidden">
+            <div class="customer-item-top" style="margin-bottom:14px;">
               <div>
-                <div style="font-weight:700; font-size:1.02rem;" id="scName"></div>
-                <div style="font-size:0.84rem; color:var(--ink-secondary);" id="scMeta"></div>
+                <div class="customer-name" id="scName"></div>
+                <div class="customer-meta" id="scMeta"></div>
               </div>
               <span class="serial-tag" id="scSerial"></span>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="scAddStampBtn" type="button" class="btn btn-primary" style="flex:1;">+1 ختم</button>
-              <a id="scWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">إرسال واتساب</a>
-              <button id="scRedeemBtn" type="button" class="btn btn-gold hidden">صرف المجاني</button>
+            <p id="scWarning" class="unverified-note hidden" role="alert">رقم البطاقة وحده لا يثبت هوية صاحبها. طابق الاسم أو رقم الجوال مع العميل قبل أي عملية.</p>
+            <div class="action-row">
+              <button id="scRedeemBtn" type="button" class="btn btn-gold grow hidden">صرف المكافأة</button>
+              <button id="scAddStampBtn" type="button" class="btn btn-soft grow">إضافة ختم</button>
+              <a id="scWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">واتساب</a>
             </div>
           </div>
         </div>
@@ -195,18 +187,18 @@
 
       <!-- VIEW 3: CUSTOMERS LIST -->
       <section id="view-customers" class="view-section">
-        <div class="panel">
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <input id="custSearchInput" type="search" class="input" placeholder="بحث بالاسم أو الجوال أو AF-1001...">
-            <button id="addManualCustBtn" type="button" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ جديد</button>
+        <div class="customer-tools">
+          <div class="inline-form" style="margin:0;">
+            <input id="custSearchInput" type="search" class="input" placeholder="الاسم أو الجوال أو رقم البطاقة" aria-label="بحث في العملاء">
+            <button id="addManualCustBtn" type="button" class="btn btn-primary">عميل جديد</button>
           </div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div class="customer-tools-row">
             <div class="filter-pills">
               <button type="button" class="pill-btn is-active" data-filter="all">الكل</button>
               <button type="button" class="pill-btn" data-filter="ready">جاهز للمكافأة</button>
               <button type="button" class="pill-btn" data-filter="unnamed">بدون اسم</button>
             </div>
-            <a id="exportCsvBtn" href="/api/export/csv" class="btn btn-secondary btn-sm">تصدير Excel</a>
+            <a id="exportCsvBtn" href="/api/export/csv" class="btn btn-quiet btn-sm">تصدير</a>
           </div>
         </div>
 
@@ -218,45 +210,46 @@
         <!-- Printable Single QR Tabletop Stand -->
         <div class="panel">
           <div class="no-print">
-            <h2 class="panel-title">استاند الطاولة المطبوع (كود واحد ثابت)</h2>
-            <p class="panel-sub">اطبع هذا التصميم أو احفظه للمطبعة وضعه على طاولة الكاشير — نفس الكود لكل العملاء دائماً!</p>
+            <h2 class="panel-title">استاند الطاولة</h2>
+            <p class="panel-sub" style="margin-bottom:16px;">كود واحد ثابت لكل العملاء. اطبعه وضعه عند الكاشير.</p>
           </div>
 
           <article id="standPosterSheet" class="stand-poster">
             <img src="/assets/logo.svg" alt="شعار عافيتوز" class="stand-poster-logo">
             <h3 id="posterRestName" class="stand-poster-title">بطاقة ولاء مطعم عافيتوز</h3>
-            <div id="posterOfferPill" class="stand-poster-offer">اجمع 5 أختام ← الوجبة السادسة مجاناً</div>
+            <div id="posterOfferPill" class="stand-poster-offer">اجمع 5 أختام
+الوجبة السادسة مجاناً</div>
             <div id="standPosterQrBox" class="stand-poster-qr" aria-label="كود الاستاند الثابت"></div>
-            <p class="stand-poster-foot">وجّه كاميرا جوالك نحو الكود لتسجيل ختمك وحفظ بطاقتك فوراً — بدون تحميل تطبيق</p>
+            <p class="stand-poster-foot">امسح الكود بكاميرا جوالك لتسجيل ختمك، بدون تحميل تطبيق</p>
           </article>
 
-          <div class="action-row no-print">
-            <button id="printStandBtn" type="button" class="btn btn-primary" style="flex:1;">طباعة الاستاند الآن</button>
-            <a id="downloadStandQrBtn" href="#" download="afiyetuz-stand-qr.png" class="btn btn-secondary">تحميل صورة الكود (PNG)</a>
+          <div class="action-row poster-actions no-print">
+            <button id="printStandBtn" type="button" class="btn btn-primary grow">طباعة</button>
+            <a id="downloadStandQrBtn" href="#" download="afiyetuz-stand-qr.png" class="btn btn-secondary">تحميل الكود</a>
           </div>
         </div>
 
         <!-- Wallet Status -->
         <div class="panel no-print">
-          <h2 class="panel-title">حالة الربط مع محافظ الجوال</h2>
-          <div class="form-stack" style="margin-top:12px;">
+          <h2 class="panel-title">محافظ الجوال</h2>
+          <div class="status-list">
             <div class="wallet-status-card">
               <div class="wallet-status-row">
-                <span>Google Wallet (أندرويد — مجاني $0)</span>
+                <span>Google Wallet</span>
                 <span id="googleStatusBadge" class="mini-badge">...</span>
               </div>
               <p id="googleStatusDetail" class="wallet-missing"></p>
             </div>
             <div class="wallet-status-card">
               <div class="wallet-status-row">
-                <span>Apple Wallet (آيفون — اختياري)</span>
+                <span>Apple Wallet</span>
                 <span id="appleStatusBadge" class="mini-badge">...</span>
               </div>
               <p id="appleStatusDetail" class="wallet-missing"></p>
             </div>
             <div class="wallet-status-card">
               <div class="wallet-status-row">
-                <span>رابط الاستاند الحالي</span>
+                <span>رابط الاستاند</span>
                 <span id="httpsStatusBadge" class="mini-badge">...</span>
               </div>
               <p id="publicUrlDisplay" class="wallet-missing"></p>
@@ -266,11 +259,11 @@
 
         <!-- Settings & Logout -->
         <div class="panel no-print">
-          <h2 class="panel-title">حسابك وحالة النظام</h2>
-          <p id="cashierSessionSummary" class="panel-sub" style="margin-top:4px;"></p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <a id="settingsAdminLink" href="/admin" class="btn btn-dark hidden" style="flex:1;">فتح لوحة الإدارة المتقدمة</a>
-            <button id="logoutBtn" type="button" class="btn btn-danger-ghost" style="flex:1; border:1px solid var(--border-strong);">تسجيل الخروج</button>
+          <h2 class="panel-title">حسابك</h2>
+          <p id="cashierSessionSummary" class="panel-sub" style="margin-bottom:14px;"></p>
+          <div class="action-row">
+            <a id="settingsAdminLink" href="/admin" class="btn btn-secondary grow hidden">لوحة الإدارة</a>
+            <button id="logoutBtn" type="button" class="btn btn-danger-ghost grow">تسجيل الخروج</button>
           </div>
         </div>
       </section>
@@ -293,7 +286,7 @@
         </button>
         <button type="button" class="nav-btn" data-view="settings">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          <span>الطباعة</span>
+          <span>المزيد</span>
         </button>
       </div>
     </nav>
@@ -302,9 +295,9 @@
   <!-- Add / Edit Customer Modal -->
   <div id="customerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h2 id="modalTitle" class="panel-title" style="margin:0;">تعديل العميل</h2>
-        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">إغلاق</button>
+      <div class="modal-head">
+        <h2 id="modalTitle" class="panel-title">تعديل العميل</h2>
+        <button type="button" class="btn btn-quiet btn-sm" id="closeModalBtn">إغلاق</button>
       </div>
       <form id="customerModalForm" class="form-stack">
         <input type="hidden" id="editId">

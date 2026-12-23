@@ -33,7 +33,9 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 const appleWallet = require('./lib/apple-wallet');
 const googleWallet = require('./lib/google-wallet');
-const { createDb, hashSecret, getTodayKey } = require('./lib/db');
+const {
+  createDb, getTodayKey, verifyPin, validateNewPin, isCommonPin, usesLegacyHash, hasCommonLegacyPin, cardRef, parseCardRef,
+} = require('./lib/db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.IP || process.env.HOST || '0.0.0.0';
@@ -179,6 +181,8 @@ async function listPendingForUser(user) {
       branchId: r.branchId || null,
       branchName: r.branchName || 'الباركود الموحد',
       deviceHint: r.deviceHint,
+      unverified: Boolean(r.unverified),
+      customerPhone: r.unverified && cust ? cust.phone : '',
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
     });
@@ -216,11 +220,109 @@ function sanitizeUser(u) {
   return rest;
 }
 
+// Staff view: everything except the Apple auth token, plus the card's secret reference.
 function sanitizeCustomer(c) {
   if (!c) return null;
   const { authToken, ...rest } = c;
+  return { ...rest, cardRef: c.cardRef || cardRef(c) };
+}
+
+// Card-holder view: no phone, staff notes or branch history.
+function publicCustomer(c) {
+  if (!c) return null;
+  return {
+    id: c.id,
+    cardRef: c.cardRef || cardRef(c),
+    name: c.name,
+    stamps: c.stamps,
+    bankedRewards: c.bankedRewards,
+    totalVisits: c.totalVisits,
+    rewardsRedeemed: c.rewardsRedeemed,
+    lastVisitAt: c.lastVisitAt,
+  };
+}
+
+function publicSettings(s) {
+  const { nextCardNumber, legacyCardCutoff, publicUrlOverride, ...rest } = s;
   return rest;
 }
+
+function publicStampResult(result) {
+  return { ...result, customer: publicCustomer(result.customer), settings: publicSettings(result.settings) };
+}
+
+// Resolves "AF-1001-<key>". A wrong key is treated exactly like an unknown card.
+// legacy: a bare serial issued before card keys existed; identity is NOT proven.
+async function resolveCard(raw, settings) {
+  const none = { customer: null, verified: false, legacy: false };
+  const ref = parseCardRef(raw);
+  if (!ref) return none;
+  const customer = await db.getCustomer(ref.id);
+  if (!customer) return none;
+  if (ref.key) {
+    const ok = crypto.timingSafeEqual(Buffer.from(cardRef(customer)), Buffer.from(`${ref.id}-${ref.key}`));
+    return ok ? { customer, verified: true, legacy: false } : none;
+  }
+  const legacy = Number(ref.id.slice(3)) < Number(settings.legacyCardCutoff || 0);
+  return { customer, verified: false, legacy };
+}
+
+// ---------------------------------------------------------------------------
+// Login throttling (in memory, 15-minute windows)
+// ---------------------------------------------------------------------------
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_LIMITS = { pair: 8, ip: 40, user: 60 };
+const loginFailures = new Map(); // key -> { count, resetAt }
+const knownLogins = new Set(); // "user|ip" pairs that logged in before; exempt from the per-user cap only
+
+function getClientIp(req) {
+  const behindProxy = /^https:/i.test((process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').trim());
+  if (behindProxy) {
+    // Only the last hop is written by our own proxy; earlier entries can be forged by the client.
+    const hops = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (hops.length) return hops[hops.length - 1];
+  }
+  return req.socket.remoteAddress || '';
+}
+
+function loginKeys(username, ip) {
+  return [
+    ['pair', `pair:${username}|${ip}`],
+    ['ip', `ip:${ip}`],
+    ...(knownLogins.has(`${username}|${ip}`) ? [] : [['user', `user:${username}`]]),
+  ];
+}
+
+// Counts the attempt up front, so parallel guesses cannot slip past the limit. Returns seconds to wait, or 0.
+function registerLoginAttempt(keys) {
+  const now = Date.now();
+  let waitMs = 0;
+  for (const [kind, key] of keys) {
+    const f = loginFailures.get(key);
+    if (f && f.resetAt > now && f.count >= LOGIN_LIMITS[kind]) waitMs = Math.max(waitMs, f.resetAt - now);
+  }
+  if (waitMs) return Math.ceil(waitMs / 1000);
+  for (const [, key] of keys) {
+    const f = loginFailures.get(key);
+    if (f && f.resetAt > now) f.count += 1;
+    else loginFailures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+  }
+  return 0;
+}
+
+function refundLoginAttempt(keys) {
+  for (const [kind, key] of keys) {
+    const f = loginFailures.get(key);
+    if (!f) continue;
+    if (kind === 'pair' || f.count <= 1) loginFailures.delete(key);
+    else f.count -= 1;
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, f] of loginFailures) if (f.resetAt <= now) loginFailures.delete(k);
+}, 60000);
 
 function applyStampMutation(customer, stampsRequired) {
   const req = Math.max(1, Number(stampsRequired) || 5);
@@ -390,8 +492,8 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
     platform: plat.platform,
     appleWalletReady: appleReady,
     googleWalletReady: googleReady,
-    applePassUrl: appleReady ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
-    googleWalletUrl: googleReady ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
+    applePassUrl: appleReady ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(cardRef(customer))}.pkpass` : '',
+    googleWalletUrl: googleReady ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(cardRef(customer))}` : '',
     walletAlreadyAdded: (plat.platform === 'ios' && customer.appleWalletAdded) ||
       (plat.platform === 'android' && customer.googleWalletAdded),
     customer: sanitizeCustomer(customer),
@@ -423,7 +525,8 @@ function parseCookies(req) {
     if (idx === -1) return;
     const k = part.slice(0, idx).trim();
     const v = part.slice(idx + 1).trim();
-    if (k) map[k] = decodeURIComponent(v);
+    if (!k) return;
+    try { map[k] = decodeURIComponent(v); } catch { map[k] = v; }
   });
   return map;
 }
@@ -539,22 +642,46 @@ const server = http.createServer(async (req, res) => {
       const username = String(body.username || '').trim().toLowerCase();
       const pin = String(body.pin || '').trim();
 
-      let user = null;
-      if (username) {
-        user = await db.getStaffByUsername(username);
-      } else {
-        // Convenience fallback: if only PIN supplied, match cashier1 then admin
-        const c1 = await db.getStaffByUsername('cashier1');
-        if (c1 && hashSecret(pin, c1.pinSalt) === c1.pinHash) user = c1;
-        else {
-          const adm = await db.getStaffByUsername('admin');
-          if (adm && hashSecret(pin, adm.pinSalt) === adm.pinHash) user = adm;
-        }
+      if (!username || !pin || username.length > 64 || pin.length > 64) {
+        return sendJson(res, 400, { ok: false, message: 'أدخل اسم المستخدم والرمز السري' });
       }
 
-      if (!user || !user.isActive || hashSecret(pin, user.pinSalt) !== user.pinHash) {
+      const ip = getClientIp(req);
+      const attemptKeys = loginKeys(username, ip);
+      const waitSeconds = registerLoginAttempt(attemptKeys);
+      if (waitSeconds) {
+        return sendJson(res, 429, {
+          ok: false,
+          code: 'TOO_MANY_ATTEMPTS',
+          message: `محاولات كثيرة خاطئة — حاول مجدداً بعد ${Math.ceil(waitSeconds / 60)} دقيقة`,
+        }, { 'Retry-After': String(waitSeconds) });
+      }
+
+      const user = await db.getStaffByUsername(username);
+      const pinOk = await verifyPin(user, pin);
+      if (!pinOk || !user.isActive) {
         return sendJson(res, 401, { ok: false, message: 'اسم المستخدم أو الرمز السري غير صحيح' });
       }
+      refundLoginAttempt(attemptKeys);
+
+      if (isCommonPin(pin)) {
+        // Default/guessable PIN: no session is issued until it is replaced.
+        const newPin = String(body.newPin || '').trim();
+        if (!newPin) {
+          return sendJson(res, 403, {
+            ok: false,
+            code: 'PIN_CHANGE_REQUIRED',
+            message: 'رمزك الحالي سهل التخمين. اختر رمزاً جديداً من 6 خانات على الأقل للمتابعة.',
+          });
+        }
+        const pinError = validateNewPin(newPin);
+        if (pinError) return sendJson(res, 400, { ok: false, code: 'PIN_CHANGE_REQUIRED', message: pinError });
+        await db.setStaffPin(user.id, newPin);
+        await db.deleteUserSessions(user.id);
+      } else if (usesLegacyHash(user)) {
+        await db.setStaffPin(user.id, pin);
+      }
+      knownLogins.add(`${username}|${ip}`);
 
       const sid = await db.createSession(user.id, SESSION_TTL_MS);
       await db.touchStaffLogin(user.id);
@@ -649,8 +776,8 @@ const server = http.createServer(async (req, res) => {
     const appleDownloadMatch = pathname.match(/^\/api\/wallet\/apple\/([^/]+)\.pkpass$/);
     if (method === 'GET' && appleDownloadMatch) {
       const cardId = decodeURIComponent(appleDownloadMatch[1]);
-      const customer = await db.getCustomer(cardId);
-      if (!customer) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
+      const { customer, verified } = await resolveCard(cardId, settings);
+      if (!verified) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
       if (!appleWallet.getStatus().ready) {
         return sendJson(res, 503, { ok: false, code: 'APPLE_NOT_CONFIGURED', message: 'شهادة Apple Wallet غير مضافة بعد.' });
       }
@@ -668,8 +795,8 @@ const server = http.createServer(async (req, res) => {
     const googleRedirectMatch = pathname.match(/^\/api\/wallet\/google\/([^/]+)$/);
     if (method === 'GET' && googleRedirectMatch) {
       const cardId = decodeURIComponent(googleRedirectMatch[1]);
-      const customer = await db.getCustomer(cardId);
-      if (!customer) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
+      const { customer, verified } = await resolveCard(cardId, settings);
+      if (!verified) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
       if (!googleWallet.getStatus().ready) {
         return sendJson(res, 503, { ok: false, code: 'GOOGLE_NOT_CONFIGURED', message: 'مفتاح Google Wallet غير مضاف بعد.' });
       }
@@ -687,29 +814,35 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/stand/scan') {
       const body = await readJsonBody(req);
       const cookies = parseCookies(req);
-      const existingId = String(body.existingCardId || cookies.afiyetuz_card_id || '').trim().toUpperCase();
-      const existingCust = existingId ? await db.getCustomer(existingId) : null;
+      const candidates = [
+        await resolveCard(body.existingCardId, settings),
+        await resolveCard(cookies.afiyetuz_card_id, settings),
+      ];
+      const claimed = candidates.find((c) => c.verified) || candidates.find((c) => c.legacy);
+      const existingCust = claimed ? claimed.customer : null;
+      // A bare serial proves nothing: only a cashier may accept it, after checking who it belongs to.
+      const unverified = Boolean(claimed && !claimed.verified);
       const validExisting = existingCust ? existingCust.id : '';
       const reqBranchId = body.branchId ? Number(body.branchId) : null;
       const reqBranch = reqBranchId ? await db.getBranch(reqBranchId) : null;
       const plat = detectPlatform(req.headers['user-agent'] || '');
 
       // STRICT ONCE-PER-DAY CHECK FIRST (even before cashier approval popup!)
-      if (existingCust && settings.oncePerDay) {
+      if (existingCust && !unverified && settings.oncePerDay) {
         const scannedToday = await db.hasScannedToday(existingCust.id, todayKey);
         if (scannedToday) {
           return sendJson(res, 200, {
             ok: true,
             status: 'already_scanned_today',
             visitDay: todayKey,
-            customer: sanitizeCustomer(existingCust),
-            settings,
+            customer: publicCustomer(existingCust),
+            settings: publicSettings(settings),
           });
         }
       }
 
       // Mode 1: AUTO MODE (instant stamp, strictly once per day per customer)
-      if (settings.standMode === 'auto') {
+      if (settings.standMode === 'auto' && !unverified) {
         const result = await executeUnifiedStandStamp({
           existingCardId: validExisting,
           plat,
@@ -717,12 +850,12 @@ const server = http.createServer(async (req, res) => {
           branch: reqBranch,
           source: 'stand_stamp',
         });
-        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(result.customer.id)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
-        return sendJson(res, 200, result, { 'Set-Cookie': cookieHeader });
+        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(result.customer.cardRef)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+        return sendJson(res, 200, publicStampResult(result), { 'Set-Cookie': cookieHeader });
       }
 
       // Mode 2: SECURE MODE — Already armed by a cashier -> Instant stamp & auto-lock!
-      const armed = getActiveArmForBranch(reqBranch ? reqBranch.id : null);
+      const armed = unverified ? null : getActiveArmForBranch(reqBranch ? reqBranch.id : null);
       if (armed) {
         activeArms.delete(armed.key);
         broadcast('stand_disarmed', { branchId: armed.branchId, reason: 'used' }, armed.branchId);
@@ -736,8 +869,8 @@ const server = http.createServer(async (req, res) => {
           branch: branchObj,
           source: 'stand_approved',
         });
-        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(result.customer.id)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
-        return sendJson(res, 200, result, { 'Set-Cookie': cookieHeader });
+        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(result.customer.cardRef)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+        return sendJson(res, 200, publicStampResult(result), { 'Set-Cookie': cookieHeader });
       }
 
       // Mode 3: SECURE MODE — Send instant live approval request to Cashiers!
@@ -747,6 +880,7 @@ const server = http.createServer(async (req, res) => {
       const reqObj = {
         id: reqId,
         existingCardId: validExisting,
+        unverified,
         branchId: reqBranch ? reqBranch.id : null,
         branchName: reqBranch ? reqBranch.name : 'الباركود الموحد',
         platform: plat.platform,
@@ -766,6 +900,8 @@ const server = http.createServer(async (req, res) => {
           customerName: existingCust ? existingCust.name : '',
           currentStamps: existingCust ? existingCust.stamps : 0,
           isNewCustomer: !existingCust,
+          unverified,
+          customerPhone: unverified ? existingCust.phone : '',
           branchId: reqObj.branchId,
           branchName: reqObj.branchName,
           deviceHint: plat.label,
@@ -790,8 +926,8 @@ const server = http.createServer(async (req, res) => {
       const r = pendingScanRequests.get(reqId);
       if (!r) return sendJson(res, 404, { ok: false, status: 'expired' });
       if (r.status === 'approved' && r.result) {
-        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(r.result.customer.id)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
-        return sendJson(res, 200, r.result, { 'Set-Cookie': cookieHeader });
+        const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(r.result.customer.cardRef)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+        return sendJson(res, 200, publicStampResult(r.result), { 'Set-Cookie': cookieHeader });
       }
       return sendJson(res, 200, { ok: true, status: r.status, expiresAt: r.expiresAt });
     }
@@ -799,11 +935,20 @@ const server = http.createServer(async (req, res) => {
     // ---- Public Customer Card API (includes active branches + scannedToday flag) ----
     if (method === 'GET' && pathname.startsWith('/api/card/')) {
       const cardId = decodeURIComponent(pathname.slice('/api/card/'.length)).trim();
-      const customer = await db.getCustomer(cardId);
-      if (!customer) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
+      const ref = parseCardRef(cardId);
+      if (ref && !ref.key) {
+        // Same answer whether or not the serial exists.
+        return sendJson(res, 403, {
+          ok: false,
+          code: 'CARD_KEY_REQUIRED',
+          message: 'لحماية بطاقتك تم تحديث نظام الروابط — امسح باركود الاستاند عند الكاشير لتفعيل بطاقتك من جديد.',
+        });
+      }
+      const { customer, verified } = await resolveCard(cardId, settings);
+      if (!verified) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
 
       const [qr, branches, scannedToday] = await Promise.all([
-        makeQrBundle(customer.id, 240),
+        makeQrBundle(cardRef(customer), 240),
         db.listBranches({ activeOnly: true }),
         db.hasScannedToday(customer.id, todayKey),
       ]);
@@ -813,15 +958,15 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        customer: sanitizeCustomer(customer),
-        settings,
+        customer: publicCustomer(customer),
+        settings: publicSettings(settings),
         branches,
         scannedToday,
         platform: plat.platform,
         appleWalletReady: appleStatus.ready,
         googleWalletReady: googleStatus.ready,
-        applePassUrl: appleStatus.ready ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(customer.id)}.pkpass` : '',
-        googleWalletUrl: googleStatus.ready ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(customer.id)}` : '',
+        applePassUrl: appleStatus.ready ? `${BASE_PATH}/api/wallet/apple/${encodeURIComponent(cardRef(customer))}.pkpass` : '',
+        googleWalletUrl: googleStatus.ready ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(cardRef(customer))}` : '',
         qrSvg: qr.svg,
         qrDataUrl: qr.dataUrl,
       });
@@ -953,6 +1098,14 @@ const server = http.createServer(async (req, res) => {
         broadcast('scan_request_resolved', { id: reqId, status: 'approved', customer: result.customer }, r.branchId);
         const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
         return sendJson(res, 200, { ok: true, status: result.status, customer: result.customer, stats: analytics.stats });
+      }
+
+      // ---- Resolve a scanned / typed card code ----
+      if (method === 'POST' && pathname === '/api/cards/resolve') {
+        const body = await readJsonBody(req);
+        const { customer, verified, legacy } = await resolveCard(body.code, settings);
+        if (!customer) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة أو الكود غير صحيح' });
+        return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(customer), verified, legacy });
       }
 
       // ---- Customers CRUD (RBAC Protected!) ----
@@ -1271,9 +1424,8 @@ const server = http.createServer(async (req, res) => {
           if (!String(body.username || '').trim() || !String(body.fullName || '').trim()) {
             return sendJson(res, 400, { ok: false, message: 'اسم المستخدم والاسم الكامل مطلوبان' });
           }
-          if (!body.pin || String(body.pin).trim().length < 4) {
-            return sendJson(res, 400, { ok: false, message: 'رمز الدخول يجب أن يكون 4 أرقام أو أحرف على الأقل' });
-          }
+          const pinError = validateNewPin(body.pin);
+          if (pinError) return sendJson(res, 400, { ok: false, message: pinError });
           try {
             const created = await db.createStaff(body);
             await db.addAuditLog({
@@ -1302,7 +1454,11 @@ const server = http.createServer(async (req, res) => {
             if (sid === user.id && body.isActive === false) {
               return sendJson(res, 400, { ok: false, message: 'لا يمكنك تعطيل حسابك الحالي' });
             }
-            const updated = await db.updateStaff(sid, body);
+            if (body.pin && String(body.pin).trim()) {
+              const pinError = validateNewPin(body.pin);
+              if (pinError) return sendJson(res, 400, { ok: false, message: pinError });
+            }
+            const updated = await db.updateStaff(sid, body, { keepSessionId: parseCookies(req).afiyetuz_session || '' });
             if (!updated) return sendJson(res, 404, { ok: false, message: 'الموظف غير موجود' });
             await db.addAuditLog({
               action: 'update_staff',
@@ -1359,7 +1515,17 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Boot Database then start HTTP server
+async function revokeCommonPinSessions() {
+  // Sessions opened with a default/guessable PIN may not belong to the real employee.
+  for (const u of await db.listStaff()) {
+    if (!hasCommonLegacyPin(u)) continue;
+    await db.deleteUserSessions(u.id);
+    console.warn(`[SECURITY] الحساب ${u.username} يستخدم رمزاً سهل التخمين — سيُطلب تغييره عند الدخول.`);
+  }
+}
+
 db.init()
+  .then(revokeCommonPinSessions)
   .then(() => {
     server.listen(PORT, HOST, () => {
       const apple = appleWallet.getStatus();
@@ -1370,8 +1536,8 @@ db.init()
       console.log('==============================================================');
       console.log(`   العنوان والمنفذ:    http://${HOST}:${PORT}${BASE_PATH}`);
       console.log(`   قاعدة البيانات:     ${db.engine === 'mysql' ? 'MySQL / MariaDB (متصل)' : 'وضع محلي JSON (أضف MYSQL_HOST للربط)'}`);
-      console.log(`   لوحة الأدمن:        http://localhost:${PORT}${BASE_PATH}/admin  (admin / 1234)`);
-      console.log(`   تطبيق الكاشير:      http://localhost:${PORT}${BASE_PATH}/cashier (cashier1 / 1234)`);
+      console.log(`   لوحة الأدمن:        http://localhost:${PORT}${BASE_PATH}/admin  (admin)`);
+      console.log(`   تطبيق الكاشير:      http://localhost:${PORT}${BASE_PATH}/cashier (cashier1)`);
       console.log(`   الباركود الموحد:    http://localhost:${PORT}${BASE_PATH}/scan`);
       console.log(`   Apple Wallet:       ${apple.ready ? `READY (${apple.mode})` : 'بانتظار شهادة Apple أو WALLETWALLET_API_KEY'}`);
       console.log(`   Google Wallet:      ${google.ready ? 'READY' : 'بانتظار مفتاح Google'}`);

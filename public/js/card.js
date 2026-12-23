@@ -21,7 +21,7 @@
   function buildWhatsAppSelfUrl(customer, settings) {
     const req = Math.max(1, Number(settings.stampsRequired) || 5);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
-    const cardUrl = `${window.location.origin}/card?id=${encodeURIComponent(customer.id)}`;
+    const cardUrl = `${window.location.origin}/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`;
     const rest = settings.restaurantName || 'عافيتوز';
     const reward = settings.rewardTitle || 'الوجبة السادسة مجاناً';
     const msg = stamps >= req
@@ -46,11 +46,9 @@
     const fromUrl = (params.get('id') || '').trim();
     const fromLocal = (localStorage.getItem(STORAGE_ID) || '').trim();
     const fromCookie = getCookie(STORAGE_ID);
-    const id = fromUrl || fromLocal || fromCookie;
-    if (id) {
-      try { localStorage.setItem(STORAGE_ID, id); } catch {}
-    }
-    return id;
+    // An older link carries the serial only; prefer the full reference already saved on this phone.
+    const upgraded = [fromLocal, fromCookie].find((v) => fromUrl && v.toUpperCase().startsWith(`${fromUrl.toUpperCase()}-`));
+    return upgraded || fromUrl || fromLocal || fromCookie;
   }
 
   function showBanner(text, variant = 'success') {
@@ -63,35 +61,33 @@
     el.classList.remove('hidden');
   }
 
+  function stampColumns(required) {
+    if (required <= 5) return required;
+    if (required === 6) return 3;
+    return required <= 8 ? 4 : 5;
+  }
+
   function renderStampSlots(stamps, required, justStamped) {
     const grid = document.getElementById('stampsGrid');
     grid.innerHTML = '';
-    grid.className = required > 5 ? 'stamps-grid cols-6' : 'stamps-grid';
+    grid.style.setProperty('--cols', stampColumns(required));
     const isComplete = stamps >= required;
 
     for (let i = 1; i <= required; i++) {
       const slot = document.createElement('div');
       const filled = i <= stamps;
       slot.className = 'stamp-slot';
+      slot.setAttribute('role', 'img');
 
       if (filled) {
         slot.classList.add('is-filled');
-        if (isComplete && i === required) slot.classList.add('is-gold');
+        if (isComplete && i === required) slot.classList.add('is-reward');
         if (justStamped && i === stamps) slot.classList.add('just-earned');
         slot.setAttribute('aria-label', `ختم ${i} مكتمل`);
-        slot.innerHTML = `
-          <img src="/assets/stamp-dish.png" alt="ختم طبق عافيتوز" class="stamp-dish-img">
-          <span class="stamp-check-badge" aria-hidden="true">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        `;
+        slot.innerHTML = '<img src="/assets/stamp-dish.png" alt="" class="stamp-dish-img">';
       } else {
-        if (i === required) slot.classList.add('is-final-empty');
         slot.setAttribute('aria-label', `ختم ${i} متبقي`);
-        slot.innerHTML = `
-          <img src="/assets/stamp-dish-empty.png" alt="" aria-hidden="true" class="stamp-dish-empty">
-          <span class="stamp-num-badge">${i}</span>
-        `;
+        slot.textContent = String(i);
       }
       grid.appendChild(slot);
     }
@@ -111,7 +107,6 @@
     document.getElementById('passActions').classList.remove('hidden');
 
     document.getElementById('restaurantName').textContent = settings.restaurantName || 'عافيتوز';
-    document.getElementById('rewardTag').textContent = settings.rewardTitle || 'الوجبة السادسة مجاناً';
 
     const pill = document.getElementById('stampPill');
     pill.textContent = `${stamps} / ${required}`;
@@ -121,18 +116,18 @@
 
     const vaultNote = document.getElementById('vaultNote');
     if (isComplete) {
-      vaultNote.textContent = `مبروك! ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة — اعرض هذه البطاقة للكاشير للصرف`;
+      vaultNote.textContent = `مبروك! ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة. اعرض الكود للكاشير لاستلامها.`;
       vaultNote.classList.add('is-reward-ready');
     } else {
       const remaining = required - stamps;
       const word = remaining === 1 ? 'ختم واحد' : remaining === 2 ? 'ختمان' : `${remaining} أختام`;
-      vaultNote.textContent = `تبقّى لك ${word} فقط للحصول على ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+      vaultNote.textContent = `باقي ${word} وتحصل على ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
       vaultNote.classList.remove('is-reward-ready');
     }
 
     const bankedChip = document.getElementById('bankedChip');
     if (banked > 0) {
-      bankedChip.textContent = `لديك أيضاً ${banked === 1 ? 'وجبة مجانية محفوظة' : banked + ' وجبات مجانية محفوظة'} جاهزة للصرف عند الكاشير`;
+      bankedChip.textContent = `لديك ${banked === 1 ? 'وجبة مجانية محفوظة' : banked === 2 ? 'وجبتان مجانيتان محفوظتان' : banked + ' وجبات مجانية محفوظة'}`;
       bankedChip.classList.remove('hidden');
     } else {
       bankedChip.classList.add('hidden');
@@ -180,7 +175,7 @@
       installBtn.classList.add('hidden');
     } else {
       installBtn.classList.remove('hidden');
-      installLabel.textContent = 'تثبيت البطاقة كأيقونة على الشاشة الرئيسية';
+      installLabel.textContent = 'تثبيت البطاقة على الشاشة الرئيسية';
     }
 
     waBtn.href = buildWhatsAppSelfUrl(customer, settings);
@@ -200,7 +195,7 @@
           <li class="branch-mini-item">
             <div>
               <strong>${String(b.name || '').replace(/</g, '&lt;')}</strong>
-              ${sub ? `<div style="color:var(--ink-muted); font-size:0.78rem;">${String(sub).replace(/</g, '&lt;')}</div>` : ''}
+              ${sub ? `<div class="branch-mini-sub">${String(sub).replace(/</g, '&lt;')}</div>` : ''}
             </div>
             ${hasGps ? `<a class="branch-map-link" href="https://maps.google.com/?q=${b.latitude},${b.longitude}" target="_blank" rel="noopener">الخريطة</a>` : ''}
           </li>
@@ -217,7 +212,7 @@
       showBanner(`تم تسجيل ختمك لهذا اليوم بالفعل! يُسمح بمسحة واحدة يومياً — رصيدك الآن ${stamps} من ${required}. نراك غداً!`, 'offline');
     } else if (params.get('cooldown') === '1') {
       showBanner(`تم تسجيل ختم زيارتك مسبقاً — رصيدك الحالي ${stamps} من ${required}.`, 'offline');
-    } else if (params.get('reward') === '1' || isComplete) {
+    } else if (params.get('reward') === '1') {
       showBanner(`مبروك! اكتملت أختامك (${required}/${required}) وأصبحت ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة!`, 'reward');
     } else if (params.get('banked') === '1') {
       showBanner('تم حفظ وجبتك المجانية السابقة وإضافة الختم الأول في بطاقتك الجديدة!', 'reward');
@@ -232,9 +227,20 @@
     // Clean ephemeral URL flags so refreshing doesn't replay animation
     if (justStamped || params.get('welcome') || params.get('reward')) {
       try {
-        window.history.replaceState({}, '', `/card?id=${encodeURIComponent(customer.id)}`);
+        window.history.replaceState({}, '', `/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`);
       } catch {}
     }
+  }
+
+  // Card issued before secret keys: show this phone's saved copy, if any, and how to reactivate it.
+  function showKeyRequired(cardId, message) {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(STORAGE_SNAP) || 'null'); } catch {}
+    if (snap && snap.customer && snap.settings && snap.customer.id === cardId.toUpperCase()) renderCard(snap, true);
+    else document.getElementById('emptyState').classList.remove('hidden');
+    // Keep the serial so the next stand scan can ask the cashier to reactivate this card.
+    try { if (!localStorage.getItem(STORAGE_ID)) localStorage.setItem(STORAGE_ID, cardId); } catch {}
+    showBanner(message, 'offline');
   }
 
   async function init() {
@@ -247,11 +253,15 @@
     try {
       const res = await fetch(`/api/card/${encodeURIComponent(cardId)}`, { cache: 'no-store' });
       const data = await res.json();
+      if (data.code === 'CARD_KEY_REQUIRED') {
+        showKeyRequired(cardId, data.message);
+        return;
+      }
       if (!res.ok || !data.ok) {
         throw new Error(data.message || 'Not found');
       }
       try {
-        localStorage.setItem(STORAGE_ID, data.customer.id);
+        localStorage.setItem(STORAGE_ID, data.customer.cardRef);
         localStorage.setItem(STORAGE_SNAP, JSON.stringify({ ...data, cachedAt: Date.now() }));
       } catch {}
       renderCard(data, false);
@@ -296,274 +306,141 @@
 
   async function generatePassPng() {
     if (!cardData) return null;
-    const { customer, settings, qrDataUrl } = cardData;
+    const { customer, settings, qrSvg, qrDataUrl } = cardData;
     const required = Math.max(1, Number(settings.stampsRequired) || 5);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
     const isComplete = stamps >= required;
 
-    const W = 1080;
-    const H = 1620;
+    // Coordinates below are those of the approved artwork (1333 x 2000).
+    const banked = Math.max(0, Number(customer.bankedRewards) || 0);
+    const reward = settings.rewardTitle || 'الوجبة السادسة مجاناً';
+    const cols = stampColumns(required);
+    const rows = Math.ceil(required / cols);
+    const grow = (rows - 1) * 170.5 + (banked > 0 ? 50 : 0);
+    const W = 1333;
+    const H = 2000 + grow;
+    const INK = '#DC562D';
+    const DARK = '#211714';
+    const FONT = '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
+    const LEFT = 250;
+    const RIGHT = 1080;
+    const MID = 666;
+
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    ctx.direction = 'rtl';
-
-    // Outer warm parchment background
-    ctx.fillStyle = '#FBF7F2';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    // Card frame
-    const padX = 72;
-    const padY = 72;
-    const cardW = W - padX * 2;
-    const cardH = H - padY * 2;
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(33, 19, 15, 0.16)';
-    ctx.shadowBlur = 44;
-    ctx.shadowOffsetY = 18;
-    roundRectPath(ctx, padX, padY, cardW, cardH, 48);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    ctx.restore();
-
-    // Clip to card
-    ctx.save();
-    roundRectPath(ctx, padX, padY, cardW, cardH, 48);
-    ctx.clip();
-
-    // Header White Area
-    const headerH = 240;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(padX, padY, cardW, headerH);
-
-    // Draw real logo PNG on right side (RTL)
+    const [ornamentTop, ornamentBottom, wordmark, dish] = await Promise.all(
+      ['/assets/card-ornament-top.svg', '/assets/card-ornament-bottom.svg', '/assets/wordmark.svg', '/assets/stamp-dish.png'].map((src) => loadImage(src).catch(() => null))
+    );
     try {
-      const logoImg = await loadImage('/assets/logo.png');
-      const logoH = 156;
-      const logoW = (logoImg.width / logoImg.height) * logoH;
-      ctx.drawImage(logoImg, padX + cardW - 48 - logoW, padY + 42, logoW, logoH);
+      await Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 32px "IBM Plex Sans Arabic"`, 'ختم 5')));
     } catch {}
 
-    // Title beside logo
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#1E1410';
-    ctx.font = '700 54px "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
-    ctx.fillText(settings.restaurantName || 'عافيتوز', padX + cardW - 190, padY + 115);
+    const text = (str, x, y, { size, weight = 400, color = DARK, align = 'center', dir = 'rtl', maxWidth } = {}) => {
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.direction = dir;
+      ctx.fillText(str, x, y, maxWidth);
+    };
 
-    ctx.fillStyle = '#8B756A';
-    ctx.font = '500 32px "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
-    ctx.fillText('بطاقة الولاء الرقمية', padX + cardW - 190, padY + 168);
-
-    // Stamp counter pill on left side
-    const pillW = 190;
-    const pillH = 74;
-    const pillX = padX + 48;
-    const pillY = padY + 84;
-    roundRectPath(ctx, pillX, pillY, pillW, pillH, 37);
-    ctx.fillStyle = isComplete ? '#FEF6E4' : '#FDECE9';
+    // Ornaments and frame
+    const EDGE = 10.24;
+    const frameTop = 348;
+    const frameH = 1304 + grow;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = EDGE;
+    roundRectPath(ctx, 211 + EDGE / 2, frameTop + EDGE / 2, 910 - EDGE, frameH - EDGE, 27);
+    ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.strokeStyle = isComplete ? 'rgba(200,138,30,0.4)' : 'rgba(233,66,50,0.25)';
-    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = isComplete ? '#855809' : '#C93122';
-    ctx.font = '700 38px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText(`${stamps} / ${required}`, pillX + pillW / 2, pillY + 50);
+    if (ornamentTop) ctx.drawImage(ornamentTop, MID - 422.5, frameTop + 34.06 - 350, 846, 350);
+    if (ornamentBottom) ctx.drawImage(ornamentBottom, MID - 422.5, frameTop + frameH - 34.06, 846, 350);
 
-    // Dark Espresso Stamp Vault
-    const vaultY = padY + headerH;
-    const vaultH = 540;
-    ctx.fillStyle = '#21130F';
-    ctx.fillRect(padX, vaultY, cardW, vaultH);
+    // Brand
+    if (wordmark) ctx.drawImage(wordmark, 546, 396, 232, 142.6);
+    text('بطاقة الولاء، في جميع الفروع', MID, 575, { size: 30, color: INK });
+    ctx.fillStyle = '#F0EAE7';
+    ctx.fillRect(LEFT, 621, RIGHT - LEFT, 3);
 
-    const glow = ctx.createRadialGradient(W / 2, vaultY, 20, W / 2, vaultY + 120, 480);
-    glow.addColorStop(0, 'rgba(233, 66, 50, 0.28)');
-    glow.addColorStop(1, 'rgba(33, 19, 15, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(padX, vaultY, cardW, vaultH);
-
-    // Vault labels
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#FDF8F3';
-    ctx.font = '600 34px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText('أختام زياراتك', padX + cardW - 52, vaultY + 76);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#F4B98A';
-    ctx.font = '600 30px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText(settings.rewardTitle || 'الوجبة السادسة مجاناً', padX + 52, vaultY + 76);
-
-    // Draw Stamps with real Afiyetuz Kumpir Dish image!
-    let dishFilledImg = null;
-    let dishEmptyImg = null;
-    try { dishFilledImg = await loadImage('/assets/stamp-dish.png'); } catch {}
-    try { dishEmptyImg = await loadImage('/assets/stamp-dish-empty.png'); } catch {}
-
-    const cols = required <= 5 ? required : Math.min(5, required);
-    const rows = Math.ceil(required / cols);
-    const radius = required <= 5 ? 72 : 56;
-    const gap = required <= 5 ? 24 : 22;
-    const totalRowW = cols * (radius * 2) + (cols - 1) * gap;
-    const startX = padX + (cardW - totalRowW) / 2 + radius;
-    const startY = rows === 1 ? vaultY + 240 : vaultY + 190;
-
+    // Stamps
+    text('الأختام', RIGHT, 696, { size: 30, color: INK, align: 'right' });
+    text(`${stamps} / ${required}`, LEFT, 702, { size: 43, weight: 600, align: 'left', dir: 'ltr' });
+    const step = 170.5;
     for (let i = 0; i < required; i++) {
-      const rIdx = Math.floor(i / cols);
-      const cIdx = cols - 1 - (i % cols); // RTL right-to-left fill
-      const cx = startX + cIdx * (radius * 2 + gap);
-      const cy = startY + rIdx * (radius * 2 + gap);
-      const filled = (i + 1) <= stamps;
-      const isFinalGold = isComplete && (i + 1 === required);
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      if (filled) {
-        ctx.fillStyle = isFinalGold ? '#FFF6E2' : '#FBF5EE';
-        ctx.fill();
-        ctx.strokeStyle = isFinalGold ? '#D89C24' : '#E94232';
-        ctx.lineWidth = 7;
-        ctx.stroke();
-
-        if (dishFilledImg) {
-          const dSz = radius * 1.88;
-          ctx.drawImage(dishFilledImg, cx - dSz / 2, cy - dSz / 2, dSz, dSz);
-        }
-
-        // Crisp completion badge at bottom-right
-        const br = 22;
-        const bx = cx + radius * 0.68;
-        const by = cy + radius * 0.68;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fillStyle = isFinalGold ? '#D49822' : '#1D7A4C';
-        ctx.fill();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.moveTo(bx - 8, by + 1);
-        ctx.lineTo(bx - 2, by + 7);
-        ctx.lineTo(bx + 9, by - 6);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = i + 1 === required ? 'rgba(220, 86, 45, 0.16)' : 'rgba(253, 248, 243, 0.05)';
-        ctx.fill();
+      const row = Math.floor(i / cols);
+      const cx = MID - 0.5 + ((cols - 1) / 2 - (i % cols)) * step;
+      const cy = 822.5 + row * step;
+      const filled = i < stamps;
+      if (filled && dish) {
         ctx.save();
-        ctx.setLineDash([10, 10]);
-        ctx.strokeStyle = i + 1 === required ? 'rgba(244,185,138,0.6)' : 'rgba(253,248,243,0.32)';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.restore();
-
-        if (dishEmptyImg) {
-          const eSz = radius * 1.62;
-          ctx.drawImage(dishEmptyImg, cx - eSz / 2, cy - eSz / 2, eSz, eSz);
-        }
-
-        // Number pill at bottom edge
-        const nr = 20;
-        const ny = cy + radius * 0.72;
         ctx.beginPath();
-        ctx.arc(cx, ny, nr, 0, Math.PI * 2);
-        ctx.fillStyle = i + 1 === required ? '#DC562D' : '#21130F';
-        ctx.fill();
-        ctx.strokeStyle = i + 1 === required ? 'rgba(244,185,138,0.75)' : 'rgba(253,248,243,0.38)';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#FDF8F3';
-        ctx.font = '700 24px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-        ctx.fillText(String(i + 1), cx, ny + 8);
+        ctx.arc(cx, cy, 73, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(dish, cx - 74, cy - 74, 148, 148);
+        ctx.restore();
       }
+      ctx.beginPath();
+      ctx.arc(cx, cy, 73, 0, Math.PI * 2);
+      ctx.setLineDash(filled ? [] : [9, 7]);
+      ctx.lineWidth = isComplete && i + 1 === required ? 10 : 5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (!filled) text(String(i + 1), cx, cy + 13, { size: 36, weight: 600, color: INK, dir: 'ltr' });
     }
 
-    // Vault status bar
-    const noteY = vaultY + vaultH - 116;
-    roundRectPath(ctx, padX + 48, noteY, cardW - 96, 76, 20);
-    ctx.fillStyle = isComplete ? 'rgba(200, 138, 30, 0.28)' : 'rgba(253, 248, 243, 0.09)';
-    ctx.fill();
-    ctx.strokeStyle = isComplete ? 'rgba(244, 198, 108, 0.5)' : 'rgba(253, 248, 243, 0.14)';
-    ctx.lineWidth = 2;
+    const noteY = 975 + (rows - 1) * step;
+    const left = required - stamps;
+    const word = left === 1 ? 'ختم واحد' : left === 2 ? 'ختمان' : `${left} أختام`;
+    text(isComplete ? `مبروك! ${reward} جاهزة` : `باقي ${word} وتحصل على ${reward}`, MID, noteY, {
+      size: 35, weight: isComplete ? 700 : 500, color: isComplete ? INK : DARK, maxWidth: 820,
+    });
+    if (banked > 0) text(`مكافآت محفوظة: ${banked}`, MID, noteY + 50, { size: 31, weight: 600, color: INK });
+
+    // Tear line and notches
+    const tearY = 1043 + grow;
+    for (const [x, from, to] of [[211, -Math.PI / 2, Math.PI / 2], [1121, Math.PI / 2, Math.PI * 1.5]]) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(x - 13, tearY - 20, 26, 40);
+      ctx.beginPath();
+      ctx.arc(x, tearY, 20, from, to);
+      ctx.lineWidth = EDGE;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 4;
+    ctx.moveTo(240, tearY);
+    ctx.lineTo(1094, tearY);
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = isComplete ? '#FFF4D6' : '#FDF8F3';
-    ctx.font = '600 30px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    const rem = Math.max(0, required - stamps);
-    const noteMsg = isComplete
-      ? `مبروك! ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة للصرف`
-      : `تبقّى لك ${rem} أختام للحصول على ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
-    ctx.fillText(noteMsg, W / 2, noteY + 49);
+    // Member
+    text('صاحب البطاقة', RIGHT, 1120 + grow, { size: 28, color: '#7D7470', align: 'right' });
+    text(customer.name || 'عضو عافيتوز', RIGHT, 1175 + grow, { size: 38, weight: 700, align: 'right', maxWidth: 600 });
+    text('رقم البطاقة', LEFT, 1120 + grow, { size: 28, color: '#7D7470', align: 'left' });
+    text(customer.id, LEFT, 1175 + grow, { size: 38, weight: 700, align: 'left', dir: 'ltr' });
 
-    // Ticket dashed divider
-    const divY = vaultY + vaultH + 34;
+    // Personal code
+    const qx = 511;
+    const qy = 1217 + grow;
+    const qrSrc = qrSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}` : qrDataUrl;
+    if (qrSrc) {
+      try { ctx.drawImage(await loadImage(qrSrc), qx, qy, 310, 310); } catch {}
+    }
     ctx.save();
-    ctx.setLineDash([14, 12]);
-    ctx.strokeStyle = '#D8C7B7';
+    ctx.translate(qx, qy);
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(padX + 42, divY);
-    ctx.lineTo(padX + cardW - 42, divY);
-    ctx.stroke();
+    ctx.stroke(new Path2D('M2 56V30A28 28 0 0 1 30 2h27M253 2h27a28 28 0 0 1 28 28v26M308 254v26a28 28 0 0 1-28 28h-27M57 308H30A28 28 0 0 1 2 280v-26'));
     ctx.restore();
-
-    // Member Info
-    const infoY = divY + 72;
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8B756A';
-    ctx.font = '500 28px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText('صاحب البطاقة', padX + cardW - 52, infoY);
-    ctx.fillStyle = '#1E1410';
-    ctx.font = '700 40px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText(customer.name || 'عضو عافيتوز', padX + cardW - 52, infoY + 54);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#8B756A';
-    ctx.font = '500 28px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText('رقم البطاقة', padX + 52, infoY);
-    ctx.fillStyle = '#C93122';
-    ctx.font = '700 40px ui-monospace, Consolas, monospace';
-    ctx.fillText(customer.id, padX + 52, infoY + 54);
-
-    // QR Code section
-    const qrPanelY = infoY + 100;
-    const qrSize = 320;
-    roundRectPath(ctx, (W - qrSize - 44) / 2, qrPanelY, qrSize + 44, qrSize + 44, 28);
-    ctx.fillStyle = '#FBF7F2';
-    ctx.fill();
-    ctx.strokeStyle = '#EADFD4';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    if (qrDataUrl) {
-      try {
-        const qrImg = await loadImage(qrDataUrl);
-        ctx.drawImage(qrImg, (W - qrSize) / 2, qrPanelY + 22, qrSize, qrSize);
-      } catch {}
-    }
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#5E4B42';
-    ctx.font = '500 28px "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
-    ctx.fillText('اعرض هذا الكود للكاشير في أي زيارة — يعمل بدون إنترنت', W / 2, qrPanelY + qrSize + 96);
-
-    ctx.restore();
-
-    // Notch cutouts on card edges
-    ctx.fillStyle = '#FBF7F2';
-    ctx.beginPath();
-    ctx.arc(padX, divY, 26, 0, Math.PI * 2);
-    ctx.arc(padX + cardW, divY, 26, 0, Math.PI * 2);
-    ctx.fill();
+    text('اعرض هذا الكود للكاشير عند استلام مكافأتك', MID, 1589 + grow, { size: 32 });
 
     return canvas.toDataURL('image/png');
   }
