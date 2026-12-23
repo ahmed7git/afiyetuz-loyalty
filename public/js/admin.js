@@ -496,7 +496,10 @@
   document.getElementById('syncWalletLocsBtn').addEventListener('click', async () => {
     try {
       const res = await api('/api/admin/sync-wallet-locations', { method: 'POST', body: '{}' });
-      showToast(`تم تحديث ${res.branchCount} موقع فرع (Google: ${res.googleSynced ? 'تم' : 'غير مفعل'} · Apple Push: ${res.appleSent})`);
+      const google = res.googleSynced
+        ? 'بدأ تحديث بطاقات Google Wallet المحفوظة'
+        : state.walletStatus.google.ready ? 'تعذّر تحديث Google Wallet، راجع سجل السيرفر' : 'Google Wallet غير مفعّل';
+      showToast(res.appleSent ? `${google}. أُرسل التحديث إلى ${res.appleSent} جهاز آيفون` : google);
     } catch (err) { showToast(err.message); }
   });
 

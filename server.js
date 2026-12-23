@@ -359,6 +359,29 @@ async function notifyWalletsInBackground(customer, settings, publicBaseUrl, noti
   }
 }
 
+// Rewrites every card already saved to Google Wallet, a few at a time, without notifying customers.
+let googleRefreshRunning = false;
+async function refreshGooglePasses(settings, publicBaseUrl, branches) {
+  if (googleRefreshRunning) return;
+  googleRefreshRunning = true;
+  try {
+    const saved = (await db.listCustomers({ limit: 10000 })).filter((c) => c.googleWalletAdded);
+    let failed = 0;
+    for (let i = 0; i < saved.length; i += 5) {
+      const results = await Promise.all(saved.slice(i, i + 5).map(async ({ id }) => {
+        const customer = await db.getCustomer(id); // current stamps, not the listed snapshot
+        return customer ? googleWallet.syncPass({ customer, settings, publicBaseUrl, branches }) : { synced: true };
+      }));
+      failed += results.filter((r) => !r.synced).length;
+    }
+    console.log(`[Google Wallet] refreshed ${saved.length - failed} of ${saved.length} saved cards`);
+  } catch (err) {
+    console.error('[Google Wallet] refresh failed:', err.message);
+  } finally {
+    googleRefreshRunning = false;
+  }
+}
+
 async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
   try {
     const branches = await db.listBranches({ activeOnly: true });
@@ -369,6 +392,7 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
     if (googleWallet.getStatus().ready && publicBaseUrl.startsWith('https://')) {
       const r = await googleWallet.syncClassLocations({ settings, publicBaseUrl, branches });
       googleSynced = Boolean(r.synced);
+      refreshGooglePasses(settings, publicBaseUrl, branches);
     }
     if (appleWallet.getStatus().ready) {
       const tokens = await db.getAllApplePushTokens();
@@ -804,6 +828,13 @@ const server = http.createServer(async (req, res) => {
       const saveUrl = googleWallet.createSaveUrl({ customer, settings, publicBaseUrl, branches });
       customer.googleWalletAdded = true;
       await db.saveCustomer(customer);
+      // Google ignores the card data in a save link once it already holds that card, so refresh its copy first.
+      let timer;
+      await Promise.race([
+        googleWallet.syncPass({ customer, settings, publicBaseUrl, branches }),
+        new Promise((resolve) => { timer = setTimeout(resolve, 6000); }),
+      ]);
+      clearTimeout(timer);
       res.writeHead(302, { Location: saveUrl, 'Cache-Control': 'no-store' });
       return res.end();
     }
