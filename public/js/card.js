@@ -14,6 +14,13 @@
     deferredPrompt = e;
   });
 
+  window.addEventListener('appinstalled', () => {
+    try { localStorage.setItem(INSTALL_SEEN, '1'); } catch {}
+    document.body.classList.remove('has-docked-action');
+    document.getElementById('installHomeBtn').classList.add('hidden');
+    showBanner('تمت إضافة بطاقتك إلى الشاشة الرئيسية.', 'success');
+  });
+
   // Register Offline Service Worker when served over HTTPS or localhost
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -168,12 +175,14 @@
       googleBtn.classList.remove('hidden');
     }
 
-    // Right after a stamp, keep the wallet button in reach while the card itself is on screen
-    if (justStamped && params.get('synced') !== '1' && !isOfflineFallback) {
-      const visible = [appleBtn, googleBtn].find((b) => !b.classList.contains('hidden')) ||
-        (plat === 'ios' && !isStandalone && !localStorage.getItem(INSTALL_SEEN) ? installBtn : null);
-      if (visible) {
-        visible.classList.add('is-docked');
+    // Right after a stamp, keep the main way to save this card in reach while the card is on screen.
+    // Google's template cannot show the design, so on Android the home-screen card comes first.
+    if (justStamped && !isOfflineFallback) {
+      const wantsApple = !appleBtn.classList.contains('hidden') && params.get('synced') !== '1';
+      const wantsInstall = !isStandalone && !localStorage.getItem(INSTALL_SEEN);
+      const main = wantsApple ? appleBtn : wantsInstall ? installBtn : null;
+      if (main) {
+        main.classList.add('is-docked');
         document.body.classList.add('has-docked-action');
       }
     }
@@ -186,7 +195,7 @@
       installBtn.classList.add('hidden');
     } else {
       installBtn.classList.remove('hidden');
-      installLabel.textContent = 'تثبيت البطاقة على الشاشة الرئيسية';
+      installLabel.textContent = 'أضف بطاقتك إلى الشاشة الرئيسية';
     }
 
     waBtn.href = buildWhatsAppSelfUrl(customer, settings);
