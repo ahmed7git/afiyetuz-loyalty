@@ -49,6 +49,7 @@
     update_staff: 'تعديل صلاحيات كاشير',
     delete_staff: 'حذف كاشير',
     update_settings: 'تحديث الإعدادات',
+    download_backup: 'تنزيل نسخة احتياطية',
     login: 'تسجيل دخول',
   };
 
@@ -78,7 +79,7 @@
     });
     const data = await res.json();
     if (res.status === 401) { showAuth(); throw new Error(data.message || 'الرجاء تسجيل الدخول'); }
-    if (!res.ok) throw new Error(data.message || 'حدث خطأ');
+    if (!res.ok) throw Object.assign(new Error(data.message || 'حدث خطأ'), { customer: data.customer });
     return data;
   }
 
@@ -96,12 +97,13 @@
   }
 
   // Navigation
-  document.querySelectorAll('.side-link').forEach((btn) => {
+  document.querySelectorAll('.sidebar [data-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-view');
-      document.querySelectorAll('.side-link').forEach((b) => b.classList.toggle('is-active', b === btn));
+      document.querySelectorAll('.sidebar [data-view]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-view') === target));
       document.querySelectorAll('.admin-view').forEach((v) => v.classList.toggle('is-active', v.id === `view-${target}`));
       document.getElementById('viewTitle').textContent = VIEW_TITLES[target] || 'لوحة الإدارة';
+      window.scrollTo(0, 0);
     });
   });
 
@@ -122,8 +124,8 @@
     const st = (state.analytics && state.analytics.stats) || {};
     const isAdmin = u.role === 'admin';
 
-    document.getElementById('sideRestName').textContent = `إدارة ${s.restaurantName || 'عافيتوز'}`;
-    document.getElementById('sideUserBadge').textContent = `${u.fullName || ''} · ${ROLE_LABELS[u.role] || u.role}`;
+    document.getElementById('sideRestName').textContent = u.fullName || 'لوحة الإدارة';
+    document.getElementById('sideUserBadge').textContent = ROLE_LABELS[u.role] || u.role || '';
 
     // Hide admin-only buttons for branch_manager
     document.getElementById('addBranchBtn').classList.toggle('hidden', !isAdmin);
@@ -151,6 +153,7 @@
     aChip.className = `chip ${state.walletStatus.apple.ready ? 'is-ok' : ''}`;
 
     document.getElementById('kpiToday').textContent = String(st.stampsToday || 0);
+    document.getElementById('kpiTodayScope').textContent = u.role === 'branch_manager' ? (u.branchName || 'فرعك') : 'في جميع الفروع';
     document.getElementById('kpiCustomers').textContent = String(st.totalCustomers || 0);
     document.getElementById('kpiReady').textContent = String(st.readyForReward || 0);
     document.getElementById('kpiRedeemed').textContent = String(st.totalRewardsRedeemed || 0);
@@ -161,29 +164,28 @@
     document.getElementById('branchPerfBody').innerHTML = bp.length
       ? bp.map((b) => `
           <tr>
-            <td><strong>${esc(b.name)}</strong></td>
-            <td>${esc(b.city || '—')}</td>
-            <td class="tabular">${b.activeCashiers}</td>
-            <td class="tabular ${b.stampsToday ? 'is-key' : 'is-zero'}">${b.stampsToday}</td>
-            <td class="tabular">${b.totalStamps}</td>
-            <td class="tabular">${b.totalRedeemed}</td>
-            <td><span class="chip ${b.isActive ? 'is-ok' : 'is-danger'}">${b.isActive ? 'نشط' : 'متوقف'}</span></td>
+            <td class="cell-main"><strong>${esc(b.name)}</strong>${b.city ? `<span class="cell-sub">${esc(b.city)}</span>` : ''}</td>
+            <td data-label="الكاشيرات" class="tabular">${b.activeCashiers}</td>
+            <td data-label="أختام اليوم" class="tabular ${b.stampsToday ? 'is-key' : 'is-zero'}">${b.stampsToday}</td>
+            <td data-label="كل الأختام" class="tabular">${b.totalStamps}</td>
+            <td data-label="مصروفة" class="tabular">${b.totalRedeemed}</td>
+            <td class="cell-status"><span class="chip ${b.isActive ? 'is-ok' : 'is-danger'}">${b.isActive ? 'نشط' : 'متوقف'}</span></td>
           </tr>
         `).join('')
-      : '<tr><td colspan="7" class="is-empty">لا توجد فروع بعد</td></tr>';
+      : '<tr><td colspan="6" class="is-empty">لا توجد فروع بعد</td></tr>';
 
     const cp = (state.analytics && state.analytics.cashierPerformance) || [];
     document.getElementById('cashierPerfBody').innerHTML = cp.length
       ? cp.map((c) => `
           <tr>
-            <td><strong>${esc(c.fullName)}</strong> <span class="sub-id">@${esc(c.username)}</span></td>
-            <td>${esc(c.branchName || 'جميع الفروع')}</td>
-            <td>${ROLE_LABELS[c.role] || esc(c.role)}</td>
-            <td class="tabular ${c.stampsToday ? 'is-key' : 'is-zero'}">${c.stampsToday}</td>
-            <td class="tabular">${c.approvedScans}</td>
-            <td class="tabular">${c.manualStamps > 0 ? `<span class="chip is-warn">${c.manualStamps}</span>` : '0'}</td>
-            <td class="tabular">${c.rewardsRedeemed}</td>
-            <td class="nowrap">${formatTime(c.lastActionAt || c.lastLoginAt)}</td>
+            <td class="cell-main"><strong>${esc(c.fullName)}</strong><span class="cell-sub only-narrow-inline">${ROLE_LABELS[c.role] || esc(c.role)}، ${esc(c.branchName || 'جميع الفروع')}</span></td>
+            <td class="only-wide-cell">${esc(c.branchName || 'جميع الفروع')}</td>
+            <td class="only-wide-cell">${ROLE_LABELS[c.role] || esc(c.role)}</td>
+            <td data-label="أختام اليوم" class="tabular ${c.stampsToday ? 'is-key' : 'is-zero'}">${c.stampsToday}</td>
+            <td data-label="مسح معتمد" class="tabular">${c.approvedScans}</td>
+            <td data-label="ختم يدوي" class="tabular">${c.manualStamps > 0 ? `<span class="chip is-warn">${c.manualStamps}</span>` : '0'}</td>
+            <td data-label="صرف وجبة" class="tabular">${c.rewardsRedeemed}</td>
+            <td class="cell-status is-time nowrap">${formatTime(c.lastActionAt || c.lastLoginAt)}</td>
           </tr>
         `).join('')
       : '<tr><td colspan="8" class="is-empty">لا يوجد كاشيرات بعد</td></tr>';
@@ -250,13 +252,13 @@
 
       return `
         <tr>
-          <td><strong>${esc(u.fullName)}</strong></td>
-          <td dir="ltr" style="text-align:right; font-family:var(--font-mono);">${esc(u.username)}</td>
-          <td>${ROLE_LABELS[u.role] || esc(u.role)}</td>
-          <td>${esc(u.branchName || 'جميع الفروع')}</td>
-          <td><div class="chip-set">${pTags}</div></td>
-          <td><span class="chip ${u.isActive ? 'is-ok' : 'is-danger'}">${u.isActive ? 'نشط' : 'موقوف'}</span></td>
-          <td>
+          <td class="cell-main"><strong>${esc(u.fullName)}</strong><span class="cell-sub only-narrow-inline">${ROLE_LABELS[u.role] || esc(u.role)}، ${esc(u.branchName || 'جميع الفروع')}</span></td>
+          <td data-label="اسم الدخول"><span class="ratio">${esc(u.username)}</span></td>
+          <td class="only-wide-cell">${ROLE_LABELS[u.role] || esc(u.role)}</td>
+          <td class="only-wide-cell">${esc(u.branchName || 'جميع الفروع')}</td>
+          <td data-label="الصلاحيات"><div class="chip-set">${pTags}</div></td>
+          <td class="cell-status"><span class="chip ${u.isActive ? 'is-ok' : 'is-danger'}">${u.isActive ? 'نشط' : 'موقوف'}</span></td>
+          <td class="cell-actions">
             ${isAdmin ? `
               <div class="row-actions">
                 <button type="button" class="btn btn-quiet btn-sm" data-edit-staff="${u.id}">تعديل</button>
@@ -281,15 +283,35 @@
         : '';
       return `
         <tr>
-          <td class="nowrap">${formatTime(l.createdAt)}</td>
-          <td><span class="chip ${chipCls}">${ACTION_LABELS[l.action] || esc(l.action)}</span></td>
-          <td><strong>${esc(l.actorName || '—')}</strong></td>
-          <td>${esc(l.branchName || '—')}</td>
-          <td>${l.customerId ? `<span class="serial">${esc(l.customerId)}</span>` : '—'}</td>
-          <td class="tabular">${l.stampsAfter !== null && l.stampsAfter !== undefined ? l.stampsAfter : '—'}</td>
+          <td class="cell-status is-time nowrap">${formatTime(l.createdAt)}</td>
+          <td class="cell-main"><span class="chip ${chipCls}">${ACTION_LABELS[l.action] || esc(l.action)}</span></td>
+          <td data-label="الموظف">${esc(l.actorName || '—')}</td>
+          <td data-label="الفرع">${esc(l.branchName || '—')}</td>
+          <td data-label="البطاقة" class="${l.customerId ? '' : 'is-blank'}">${l.customerId ? `<span class="ratio">${esc(l.customerId)}</span>` : '—'}</td>
+          <td data-label="الأختام بعدها" class="tabular ${l.customerId ? '' : 'is-blank'}">${l.stampsAfter !== null && l.stampsAfter !== undefined ? l.stampsAfter : '—'}</td>
         </tr>
       `;
     }).join('');
+  }
+
+  // The page holds only the latest cards; a search also asks the server, which knows them all.
+  let searchTimer = null;
+  let searchSeq = 0;
+  function searchServer() {
+    clearTimeout(searchTimer);
+    const q = document.getElementById('adminCustSearch').value.trim();
+    if (!q) return;
+    searchTimer = setTimeout(async () => {
+      const seq = ++searchSeq;
+      try {
+        const res = await api(`/api/customers?${new URLSearchParams({ q })}`);
+        if (seq !== searchSeq) return;
+        const found = new Map(res.customers.map((c) => [c.id, c]));
+        state.customers = [...state.customers.filter((c) => !found.has(c.id)), ...res.customers]
+          .sort((x, y) => String(y.lastVisitAt || '').localeCompare(String(x.lastVisitAt || '')));
+        renderCustomers();
+      } catch (err) { showToast(err.message); }
+    }, 250);
   }
 
   function renderCustomers() {
@@ -299,26 +321,28 @@
       if (!q) return true;
       return c.id.toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
     });
+    const total = (state.analytics.stats && state.analytics.stats.totalCustomers) || 0;
+    const more = document.getElementById('customersMore');
+    more.textContent = !q && total > rows.length ? `هذه آخر ${rows.length} بطاقة من ${total}. ابحث للوصول إلى البقية.` : '';
     const tbody = document.getElementById('adminCustomersBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="is-empty">لا يوجد عملاء مطابقون</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="is-empty">لا يوجد عملاء مطابقون</td></tr>';
       return;
     }
     tbody.innerHTML = rows.map((c) => {
       const ready = c.stamps >= req || (c.bankedRewards || 0) > 0;
       return `
         <tr>
-          <td><span class="serial">${esc(c.id)}</span></td>
-          <td><strong>${esc(c.name || '—')}</strong></td>
-          <td dir="ltr" style="text-align:right;">${esc(c.phone || '—')}</td>
-          <td class="tabular"><strong class="ratio">${c.stamps} / ${req}</strong> ${ready ? '<span class="chip is-warn">مكافأة جاهزة</span>' : ''}</td>
-          <td class="tabular">${c.totalVisits || 0}</td>
-          <td class="tabular">${c.rewardsRedeemed || 0}</td>
-          <td class="nowrap">${esc(c.deviceHint || 'جوال')}</td>
-          <td>
+          <td class="cell-main"><strong>${esc(c.name || 'بدون اسم')}</strong><span class="cell-sub"><span class="ratio">${esc(c.id)}</span></span></td>
+          <td data-label="الجوال">${c.phone ? `<span class="ratio">${esc(c.phone)}</span>` : '—'}</td>
+          <td class="cell-status">${ready ? '<span class="chip is-reward">مكافأة جاهزة</span>' : `<strong class="ratio">${c.stamps} / ${req}</strong>`}</td>
+          <td data-label="الزيارات" class="tabular">${c.totalVisits || 0}</td>
+          <td data-label="مصروفة" class="tabular">${c.rewardsRedeemed || 0}</td>
+          <td class="only-wide-cell nowrap">${esc(c.deviceHint || 'جوال')}</td>
+          <td class="cell-actions">
             <div class="row-actions">
               <button type="button" class="btn btn-soft btn-sm" data-cust-action="stamp" data-id="${esc(c.id)}">ختم</button>
-              ${ready ? `<button type="button" class="btn btn-gold btn-sm" data-cust-action="redeem" data-id="${esc(c.id)}">صرف</button>` : ''}
+              ${ready ? `<button type="button" class="btn btn-primary btn-sm" data-cust-action="redeem" data-id="${esc(c.id)}">صرف</button>` : ''}
               <a href="/card?id=${encodeURIComponent(c.cardRef || c.id)}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">البطاقة</a>
               ${state.user.role === 'admin' ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-cust-action="delete" data-id="${esc(c.id)}">حذف</button>` : ''}
             </div>
@@ -339,8 +363,21 @@
 
     document.getElementById('posterName').textContent = `بطاقة ولاء مطعم ${s.restaurantName || 'عافيتوز'}`;
     document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 5} أختام\n${s.rewardTitle || 'الوجبة السادسة مجاناً'}`;
-    if (state.standQrSvg) document.getElementById('posterQrBox').innerHTML = state.standQrSvg;
-    if (state.standQrDataUrl) document.getElementById('downloadQrBtn').href = state.standQrDataUrl;
+    const standBranch = document.getElementById('standBranch');
+    const chosen = standBranch.value || String(state.user.branchId || '');
+    const isAdmin = state.user.role === 'admin';
+    standBranch.innerHTML = state.branches
+      .filter((b) => b.isActive && (isAdmin || !state.user.branchId || b.id === state.user.branchId))
+      .map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')
+      + (isAdmin || !state.user.branchId ? '<option value="">كود عام لكل الفروع</option>' : '');
+    standBranch.value = chosen;
+    if (standBranch.selectedIndex < 0) standBranch.value = '';
+    loadStandCode();
+
+    document.getElementById('backupSection').classList.toggle('hidden', !isAdmin);
+    document.getElementById('backupLast').textContent = state.backup
+      ? `آخر نسخة تلقائية: ${formatTime(state.backup.createdAt)}. تُحفظ نسخة كل يوم، ويبقى آخر 14 يوماً.`
+      : 'لم تُحفظ نسخة تلقائية بعد. تُحفظ الأولى خلال دقائق من تشغيل النظام.';
 
     const branchOpts = '<option value="">كل الفروع</option>' + state.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
     document.getElementById('auditBranchFilter').innerHTML = branchOpts;
@@ -349,6 +386,23 @@
     document.getElementById('auditActorFilter').innerHTML =
       '<option value="">كل الكاشيرات</option>' + state.staff.map((u) => `<option value="${u.id}">${esc(u.fullName)} (@${esc(u.username)})</option>`).join('');
   }
+
+  // Each branch has its own printed code, so a scan can only use that branch's stand.
+  async function loadStandCode() {
+    const branchId = document.getElementById('standBranch').value;
+    document.getElementById('standBranchHint').textContent = branchId
+      ? 'اطبعه وضعه في هذا الفرع فقط.'
+      : 'لا يحدد الفرع، لذلك يحتاج كل ختم إلى موافقة الكاشير. الأفضل كود لكل فرع.';
+    try {
+      const qr = await api(`/api/admin/stand-qr?${new URLSearchParams({ branchId })}`);
+      if (document.getElementById('standBranch').value !== branchId) return;
+      document.getElementById('posterQrBox').innerHTML = qr.standQrSvg;
+      const link = document.getElementById('downloadQrBtn');
+      link.href = qr.standQrDataUrl;
+      link.download = `afiyetuz-stand-${branchId ? `branch-${branchId}` : 'all'}.png`;
+    } catch (err) { showToast(err.message); }
+  }
+  document.getElementById('standBranch').addEventListener('change', loadStandCode);
 
   function renderAll() {
     renderHeaderAndKpis();
@@ -364,6 +418,7 @@
     const data = await api('/api/admin/overview');
     Object.assign(state, data);
     renderAll();
+    searchServer();
   }
 
   // -------------------------------------------------------------------------
@@ -579,7 +634,7 @@
   // -------------------------------------------------------------------------
   // Audit Filter, Customers, Settings & Print
   // -------------------------------------------------------------------------
-  document.getElementById('applyAuditFilterBtn').addEventListener('click', async () => {
+  async function applyAuditFilter() {
     const q = new URLSearchParams();
     const b = document.getElementById('auditBranchFilter').value;
     const a = document.getElementById('auditActorFilter').value;
@@ -591,21 +646,25 @@
       const res = await api('/api/admin/audit?' + q.toString());
       renderAuditLogs(res.auditLogs || []);
     } catch (err) { showToast(err.message); }
+  }
+  ['auditBranchFilter', 'auditActorFilter', 'auditActionFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', applyAuditFilter);
   });
 
-  document.getElementById('adminCustSearch').addEventListener('input', renderCustomers);
+  document.getElementById('adminCustSearch').addEventListener('input', () => { renderCustomers(); searchServer(); });
   document.getElementById('adminCustomersBody').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-cust-action]');
     if (!btn) return;
     const action = btn.getAttribute('data-cust-action');
     const id = btn.getAttribute('data-id');
+    const card = state.customers.find((c) => c.id === id) || {};
     try {
       if (action === 'stamp') {
-        await api(`/api/customers/${encodeURIComponent(id)}/stamp`, { method: 'POST', body: JSON.stringify({ delta: 1 }) });
+        await api(`/api/customers/${encodeURIComponent(id)}/stamp`, { method: 'POST', body: JSON.stringify({ delta: 1, seenVisits: card.totalVisits }) });
         showToast(`تمت إضافة ختم يدوي لـ ${id}`);
       } else if (action === 'redeem') {
         if (!window.confirm(`صرف المكافأة للبطاقة ${id}؟`)) return;
-        await api(`/api/customers/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: '{}' });
+        await api(`/api/customers/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: JSON.stringify({ seenRedeemed: card.rewardsRedeemed }) });
         showToast(`تم صرف المكافأة للبطاقة ${id}`);
       } else if (action === 'delete') {
         if (!window.confirm(`حذف البطاقة ${id} نهائياً؟`)) return;
@@ -613,7 +672,10 @@
         showToast(`تم حذف ${id}`);
       }
       await loadOverview();
-    } catch (err) { showToast(err.message); }
+    } catch (err) {
+      showToast(err.message);
+      if (err.customer) await loadOverview().catch(() => {});
+    }
   });
 
   document.getElementById('adminSettingsForm').addEventListener('submit', async (e) => {

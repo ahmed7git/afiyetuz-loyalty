@@ -33,8 +33,10 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 const appleWallet = require('./lib/apple-wallet');
 const googleWallet = require('./lib/google-wallet');
+const backup = require('./lib/backup');
 const {
   createDb, getTodayKey, verifyPin, validateNewPin, isCommonPin, usesLegacyHash, hasCommonLegacyPin, cardRef, parseCardRef,
+  BACKUPS_DIR,
 } = require('./lib/db');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -97,10 +99,42 @@ function getPublicBaseUrl(req, settings = {}) {
 // ---------------------------------------------------------------------------
 const sseClients = new Set(); // { res, user }
 
+// The branch whose customers and figures this person sees, or null for the whole restaurant
+function scopeOf(user) {
+  return user.role === 'admin' ? null : user.branchId || null;
+}
+
+async function statsFor(scope, settings) {
+  const todayKey = getTodayKey(settings.timezoneOffsetHours);
+  const { stats } = await db.getAnalytics({ branchId: scope, todayKey, stampsRequired: settings.stampsRequired, statsOnly: true });
+  return stats;
+}
+
+// A change to one card, sent to the people who may see that customer, each with their own branch's figures.
+async function broadcastCustomer(eventName, payload, customerId, settings, { everyone = false } = {}) {
+  try {
+    const scopes = new Map();
+    for (const { user } of sseClients) scopes.set(scopeOf(user), null);
+    for (const scope of scopes.keys()) {
+      if (scope && !everyone && !(await db.isCustomerOfBranch(customerId, scope))) continue;
+      const stats = await statsFor(scope, settings);
+      scopes.set(scope, `event: ${eventName}\ndata: ${JSON.stringify({ ...payload, stats })}\n\n`);
+    }
+    for (const client of sseClients) {
+      const msg = scopes.get(scopeOf(client.user));
+      if (!msg) continue;
+      try { client.res.write(msg); } catch { sseClients.delete(client); }
+    }
+  } catch (err) {
+    console.error('[Live Sync]', err.message);
+  }
+}
+
 function broadcast(eventName, payload, targetBranchId = null) {
   const msg = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const client of sseClients) {
-    if (targetBranchId && client.user.role === 'cashier' && client.user.branchId && client.user.branchId !== targetBranchId) {
+    const scope = scopeOf(client.user);
+    if (targetBranchId && scope && scope !== targetBranchId) {
       continue;
     }
     try {
@@ -141,20 +175,25 @@ setInterval(() => {
   }
 }, 2000);
 
+// Only the stand of the scanned branch, or one opened by someone in charge of every branch. A code that does
+// not say its branch must not use up another branch's stand: it goes to the staff as a request instead.
 function getActiveArmForBranch(branchId) {
   const now = Date.now();
-  if (branchId) {
-    const exact = activeArms.get(`branch:${branchId}`);
-    if (exact && exact.expiresAt > now) return exact;
+  for (const key of [branchId ? `branch:${branchId}` : '', 'global']) {
+    const arm = activeArms.get(key);
+    if (arm && arm.expiresAt > now) return arm;
   }
-  // Universal unified barcode fallback: pick the most recently armed cashier across branches
-  let latest = null;
-  for (const arm of activeArms.values()) {
-    if (arm.expiresAt > now && (!latest || arm.armedAt > latest.armedAt)) {
-      latest = arm;
-    }
-  }
-  return latest;
+  return null;
+}
+
+// Older printed codes carry no branch. With a single open branch there is only one it can be.
+async function resolveScanBranch(rawId) {
+  const active = await db.listBranches({ activeOnly: true });
+  return active.find((b) => b.id === Number(rawId)) || (active.length === 1 ? active[0] : null);
+}
+
+function standUrlFor(publicBaseUrl, branchId) {
+  return `${publicBaseUrl}/scan${branchId ? `?b=${Number(branchId)}` : ''}`;
 }
 
 function getArmForUser(user) {
@@ -170,7 +209,7 @@ async function listPendingForUser(user) {
   const out = [];
   for (const r of pendingScanRequests.values()) {
     if (r.status !== 'pending' || r.expiresAt <= now) continue;
-    if (r.branchId && user.role === 'cashier' && user.branchId && r.branchId !== user.branchId) continue;
+    if (r.branchId && scopeOf(user) && r.branchId !== scopeOf(user)) continue;
     const cust = r.existingCardId ? await db.getCustomer(r.existingCardId) : null;
     out.push({
       id: r.id,
@@ -338,7 +377,6 @@ function applyStampMutation(customer, stampsRequired) {
   }
   customer.totalVisits = (customer.totalVisits || 0) + 1;
   customer.lastVisitAt = new Date().toISOString();
-  customer.updatedAt = Date.now();
   return { unlockedReward, bankedExtra };
 }
 
@@ -365,7 +403,7 @@ async function refreshGooglePasses(settings, publicBaseUrl, branches) {
   if (googleRefreshRunning) return;
   googleRefreshRunning = true;
   try {
-    const saved = (await db.listCustomers({ limit: 10000 })).filter((c) => c.googleWalletAdded);
+    const saved = (await db.listCustomers({ limit: 1000000 })).filter((c) => c.googleWalletAdded);
     let failed = 0;
     for (let i = 0; i < saved.length; i += 5) {
       const results = await Promise.all(saved.slice(i, i + 5).map(async ({ id }) => {
@@ -450,26 +488,25 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
       });
     }
   } else {
-    if (settings.oncePerDay) {
-      const rec = await db.recordDailyScan(customer.id, todayKey, {
-        branchId: branch ? branch.id : (actor ? actor.branchId : null),
-        cashierId: actor ? actor.id : null,
-        source,
-      });
-      if (!rec.recorded && rec.duplicate) {
-        return {
-          ok: true,
-          status: 'already_scanned_today',
-          visitDay: todayKey,
-          customer: sanitizeCustomer(customer),
-          settings,
-        };
-      }
+    const branchId = branch ? branch.id : (actor ? actor.branchId : null);
+    const done = await db.mutateCustomer(customer.id, (c) => {
+      c.deviceHint = plat.label;
+      c.lastBranchId = branchId || c.lastBranchId;
+      outcome = applyStampMutation(c, reqStamps);
+    }, {
+      daily: settings.oncePerDay ? { visitDay: todayKey, branchId, cashierId: actor ? actor.id : null, source } : null,
+    });
+    if (!done.customer) throw new Error(`Card ${customer.id} was deleted while being stamped`);
+    customer = done.customer;
+    if (done.duplicate) {
+      return {
+        ok: true,
+        status: 'already_scanned_today',
+        visitDay: todayKey,
+        customer: sanitizeCustomer(customer),
+        settings,
+      };
     }
-    customer.deviceHint = plat.label;
-    customer.lastBranchId = branch ? branch.id : (actor ? actor.branchId : customer.lastBranchId);
-    outcome = applyStampMutation(customer, reqStamps);
-    customer = await db.saveCustomer(customer);
   }
 
   const resolvedBranchId = branch ? branch.id : (actor ? actor.branchId : null);
@@ -494,8 +531,7 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
     : `رصيد أختامك الآن ${customer.stamps} من ${reqStamps} (${resolvedBranchName}). بالعافية!`;
   notifyWalletsInBackground(customer, settings, publicBaseUrl, msgHeader, msgBody);
 
-  const analytics = await db.getAnalytics({ todayKey, stampsRequired: reqStamps });
-  broadcast('token_claimed', {
+  await broadcastCustomer('token_claimed', {
     source,
     customer: sanitizeCustomer(customer),
     isNewCustomer,
@@ -503,8 +539,7 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
     bankedExtra: outcome.bankedExtra,
     branchId: resolvedBranchId,
     branchName: resolvedBranchName,
-    stats: analytics.stats,
-  });
+  }, customer.id, settings, { everyone: !resolvedBranchId });
 
   const appleReady = appleWallet.isOffered();
   const googleReady = googleWallet.getStatus().ready;
@@ -828,8 +863,7 @@ const server = http.createServer(async (req, res) => {
       }
       const branches = await db.listBranches({ activeOnly: true });
       const saveUrl = googleWallet.createSaveUrl({ customer, settings, publicBaseUrl, branches });
-      customer.googleWalletAdded = true;
-      await db.saveCustomer(customer);
+      await db.mutateCustomer(customer.id, (c) => { c.googleWalletAdded = true; });
       // Google ignores the card data in a save link once it already holds that card, so refresh its copy first.
       let timer;
       await Promise.race([
@@ -856,8 +890,7 @@ const server = http.createServer(async (req, res) => {
       // A bare serial proves nothing: only a cashier may accept it, after checking who it belongs to.
       const unverified = Boolean(claimed && !claimed.verified);
       const validExisting = existingCust ? existingCust.id : '';
-      const reqBranchId = body.branchId ? Number(body.branchId) : null;
-      const reqBranch = reqBranchId ? await db.getBranch(reqBranchId) : null;
+      const reqBranch = await resolveScanBranch(body.branchId);
       const plat = detectPlatform(req.headers['user-agent'] || '');
 
       // STRICT ONCE-PER-DAY CHECK FIRST (even before cashier approval popup!)
@@ -962,7 +995,7 @@ const server = http.createServer(async (req, res) => {
         const cookieHeader = `afiyetuz_card_id=${encodeURIComponent(r.result.customer.cardRef)}; Path=${COOKIE_PATH}; Max-Age=315360000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
         return sendJson(res, 200, publicStampResult(r.result), { 'Set-Cookie': cookieHeader });
       }
-      return sendJson(res, 200, { ok: true, status: r.status, expiresAt: r.expiresAt });
+      return sendJson(res, 200, { ok: true, status: r.status === 'processing' ? 'pending' : r.status, expiresAt: r.expiresAt });
     }
 
     // ---- Public Customer Card API (includes active branches + scannedToday flag) ----
@@ -1030,16 +1063,13 @@ const server = http.createServer(async (req, res) => {
 
       // ---- Cashier Bootstrap ----
       if (method === 'GET' && pathname === '/api/bootstrap') {
-        const standUrl = `${publicBaseUrl}/scan`;
-        const [standQr, branches, customers, analytics, pendingRequests] = await Promise.all([
+        const scope = scopeOf(user);
+        const standUrl = standUrlFor(publicBaseUrl, user.branchId);
+        const [standQr, branches, customers, stats, pendingRequests] = await Promise.all([
           makeQrBundle(standUrl, 360),
           db.listBranches({ activeOnly: false }),
-          db.listCustomers({ limit: 400 }),
-          db.getAnalytics({
-            branchId: user.role === 'cashier' ? user.branchId : null,
-            todayKey,
-            stampsRequired: settings.stampsRequired,
-          }),
+          db.listCustomers({ limit: 400, branchId: scope }),
+          statsFor(scope, settings),
           listPendingForUser(user),
         ]);
 
@@ -1056,7 +1086,7 @@ const server = http.createServer(async (req, res) => {
           branches,
           isHttps,
           walletStatus: { apple: { ...appleWallet.getStatus(), ready: appleWallet.isOffered() }, google: googleWallet.getStatus() },
-          stats: analytics.stats,
+          stats,
           customers: customers.map(sanitizeCustomer),
         });
       }
@@ -1117,6 +1147,8 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, { ok: true, status: 'rejected' });
         }
 
+        // Claimed before anything is awaited, so a second approval of the same request finds it taken.
+        r.status = 'processing';
         const branchObj = r.branchId ? await db.getBranch(r.branchId) : (user.branchId ? await db.getBranch(user.branchId) : null);
         const result = await executeUnifiedStandStamp({
           existingCardId: r.existingCardId,
@@ -1125,12 +1157,14 @@ const server = http.createServer(async (req, res) => {
           actor: user,
           branch: branchObj,
           source: 'stand_approved',
+        }).catch((err) => {
+          r.status = 'pending';
+          throw err;
         });
         r.status = 'approved';
         r.result = result;
-        broadcast('scan_request_resolved', { id: reqId, status: 'approved', customer: result.customer }, r.branchId);
-        const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
-        return sendJson(res, 200, { ok: true, status: result.status, customer: result.customer, stats: analytics.stats });
+        broadcast('scan_request_resolved', { id: reqId, status: 'approved' }, r.branchId);
+        return sendJson(res, 200, { ok: true, status: result.status, customer: result.customer, stats: await statsFor(scopeOf(user), settings) });
       }
 
       // ---- Resolve a scanned / typed card code ----
@@ -1143,11 +1177,14 @@ const server = http.createServer(async (req, res) => {
 
       // ---- Customers CRUD (RBAC Protected!) ----
       if (method === 'GET' && pathname === '/api/customers') {
-        const [customers, analytics] = await Promise.all([
-          db.listCustomers({ limit: 500 }),
-          db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired }),
-        ]);
-        return sendJson(res, 200, { customers: customers.map(sanitizeCustomer), stats: analytics.stats });
+        const customers = await db.listCustomers({
+          limit: 100,
+          q: String(parsedUrl.searchParams.get('q') || '').slice(0, 80),
+          filter: parsedUrl.searchParams.get('filter') || '',
+          branchId: scopeOf(user),
+          stampsRequired: settings.stampsRequired,
+        });
+        return sendJson(res, 200, { ok: true, customers: customers.map(sanitizeCustomer) });
       }
 
       if (method === 'POST' && pathname === '/api/customers') {
@@ -1174,9 +1211,8 @@ const server = http.createServer(async (req, res) => {
           stampsAfter: customer.stamps,
           details: { isNewCustomer: true },
         });
-        const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
-        broadcast('customer_updated', { customer: sanitizeCustomer(customer), stats: analytics.stats });
-        return sendJson(res, 201, { ok: true, customer: sanitizeCustomer(customer), stats: analytics.stats });
+        await broadcastCustomer('customer_updated', { customer: sanitizeCustomer(customer) }, customer.id, settings);
+        return sendJson(res, 201, { ok: true, customer: sanitizeCustomer(customer), stats: await statsFor(scopeOf(user), settings) });
       }
 
       const custMatch = pathname.match(/^\/api\/customers\/([^/]+)(?:\/(stamp|redeem))?$/);
@@ -1185,21 +1221,30 @@ const server = http.createServer(async (req, res) => {
         const action = custMatch[2] || '';
         const customer = await db.getCustomer(id);
         if (!customer) return sendJson(res, 404, { ok: false, message: `لم يتم العثور على البطاقة ${id}` });
+        // The button was pressed on figures that have changed since, most likely by a colleague's press.
+        const staleReply = (current) => sendJson(res, 409, {
+          ok: false,
+          code: 'CARD_CHANGED',
+          message: 'تغيّر رصيد هذه البطاقة قبل لحظات. راجع الرصيد الجديد ثم أعد المحاولة إذا لزم.',
+          customer: sanitizeCustomer(current),
+        });
 
         if (method === 'PATCH' && !action) {
           if (!hasPerm(user, 'canEditCustomer')) {
             return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية تعديل بيانات العميل' });
           }
           const body = await readJsonBody(req);
-          if (typeof body.name === 'string') customer.name = body.name.trim();
-          if (typeof body.phone === 'string') customer.phone = body.phone.trim();
-          if (typeof body.notes === 'string') customer.notes = body.notes.trim();
-          if (typeof body.stamps === 'number' && !Number.isNaN(body.stamps) && hasPerm(user, 'canManualStamp')) {
-            const maxS = Math.max(1, Number(settings.stampsRequired) || 5);
-            customer.stamps = Math.max(0, Math.min(maxS, Math.floor(body.stamps)));
-          }
-          customer.updatedAt = Date.now();
-          const saved = await db.saveCustomer(customer);
+          const setStamps = typeof body.stamps === 'number' && !Number.isNaN(body.stamps) && hasPerm(user, 'canManualStamp');
+          const { customer: saved } = await db.mutateCustomer(id, (c) => {
+            if (typeof body.name === 'string') c.name = body.name.trim();
+            if (typeof body.phone === 'string') c.phone = body.phone.trim();
+            if (typeof body.notes === 'string') c.notes = body.notes.trim();
+            if (setStamps) {
+              const maxS = Math.max(1, Number(settings.stampsRequired) || 5);
+              c.stamps = Math.max(0, Math.min(maxS, Math.floor(body.stamps)));
+            }
+          });
+          if (!saved) return sendJson(res, 404, { ok: false, message: `لم يتم العثور على البطاقة ${id}` });
           await db.addAuditLog({
             action: 'edit_customer',
             actorUserId: user.id,
@@ -1210,9 +1255,8 @@ const server = http.createServer(async (req, res) => {
             stampsAfter: saved.stamps,
           });
           notifyWalletsInBackground(saved, settings, publicBaseUrl);
-          const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
-          broadcast('customer_updated', { customer: sanitizeCustomer(saved), stats: analytics.stats });
-          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), stats: analytics.stats });
+          await broadcastCustomer('customer_updated', { customer: sanitizeCustomer(saved) }, id, settings);
+          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), stats: await statsFor(scopeOf(user), settings) });
         }
 
         if (method === 'DELETE' && !action) {
@@ -1228,9 +1272,8 @@ const server = http.createServer(async (req, res) => {
             branchName: user.branchName || '',
             customerId: id,
           });
-          const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
-          broadcast('customer_deleted', { id, stats: analytics.stats });
-          return sendJson(res, 200, { ok: true, stats: analytics.stats });
+          await broadcastCustomer('customer_deleted', { id }, id, settings, { everyone: true });
+          return sendJson(res, 200, { ok: true, stats: await statsFor(scopeOf(user), settings) });
         }
 
         if (method === 'POST' && action === 'stamp') {
@@ -1240,22 +1283,23 @@ const server = http.createServer(async (req, res) => {
           const body = await readJsonBody(req);
           const delta = Number(body.delta) === -1 ? -1 : 1;
           let outcome = { unlockedReward: false, bankedExtra: false };
-
-          if (delta === -1) {
-            if (customer.stamps > 0) {
-              customer.stamps -= 1;
-              customer.totalVisits = Math.max(0, (customer.totalVisits || 1) - 1);
-            } else if ((customer.bankedRewards || 0) > 0) {
-              customer.bankedRewards -= 1;
-              customer.stamps = Math.max(0, (Number(settings.stampsRequired) || 5) - 1);
+          const change = await db.mutateCustomer(id, (c) => {
+            if (Number.isInteger(body.seenVisits) && c.totalVisits !== body.seenVisits) return false;
+            if (delta === 1) {
+              c.lastBranchId = user.branchId || c.lastBranchId;
+              outcome = applyStampMutation(c, settings.stampsRequired);
+            } else if (c.stamps > 0) {
+              c.stamps -= 1;
+              c.totalVisits = Math.max(0, (c.totalVisits || 1) - 1);
+            } else if ((c.bankedRewards || 0) > 0) {
+              c.bankedRewards -= 1;
+              c.stamps = Math.max(0, (Number(settings.stampsRequired) || 5) - 1);
             }
-            customer.updatedAt = Date.now();
-          } else {
-            customer.lastBranchId = user.branchId || customer.lastBranchId;
-            outcome = applyStampMutation(customer, settings.stampsRequired);
-          }
-
-          const saved = await db.saveCustomer(customer);
+            return true;
+          });
+          if (!change.customer) return sendJson(res, 404, { ok: false, message: `لم يتم العثور على البطاقة ${id}` });
+          if (!change.saved) return staleReply(change.customer);
+          const saved = change.customer;
           await db.addAuditLog({
             action: delta === 1 ? 'manual_stamp' : 'undo_stamp',
             actorUserId: user.id,
@@ -1272,9 +1316,8 @@ const server = http.createServer(async (req, res) => {
             delta === 1 ? `تم تحديث رصيدك في ${settings.restaurantName}` : null,
             delta === 1 ? `رصيد أختامك الآن ${saved.stamps} من ${settings.stampsRequired}` : null
           );
-          const analytics = await db.getAnalytics({ todayKey, stampsRequired: settings.stampsRequired });
-          broadcast('customer_updated', { customer: sanitizeCustomer(saved), stats: analytics.stats });
-          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), ...outcome, stats: analytics.stats });
+          await broadcastCustomer('customer_updated', { customer: sanitizeCustomer(saved) }, id, settings);
+          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), ...outcome, stats: await statsFor(scopeOf(user), settings) });
         }
 
         if (method === 'POST' && action === 'redeem') {
@@ -1282,15 +1325,27 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية صرف المكافأة المجانية' });
           }
           const reqS = Math.max(1, Number(settings.stampsRequired) || 5);
-          if ((customer.bankedRewards || 0) > 0) customer.bankedRewards -= 1;
-          else if (customer.stamps >= reqS) customer.stamps = 0;
-          else return sendJson(res, 400, { ok: false, message: `العميل لديه ${customer.stamps} من ${reqS} أختام فقط.` });
-
-          customer.rewardsRedeemed = (customer.rewardsRedeemed || 0) + 1;
-          customer.lastBranchId = user.branchId || customer.lastBranchId;
-          customer.lastVisitAt = new Date().toISOString();
-          customer.updatedAt = Date.now();
-          const saved = await db.saveCustomer(customer);
+          const body = await readJsonBody(req);
+          let stale = false;
+          const change = await db.mutateCustomer(id, (c) => {
+            if (Number.isInteger(body.seenRedeemed) && c.rewardsRedeemed !== body.seenRedeemed) {
+              stale = true;
+              return false;
+            }
+            if ((c.bankedRewards || 0) > 0) c.bankedRewards -= 1;
+            else if (c.stamps >= reqS) c.stamps = 0;
+            else return false;
+            c.rewardsRedeemed = (c.rewardsRedeemed || 0) + 1;
+            c.lastBranchId = user.branchId || c.lastBranchId;
+            c.lastVisitAt = new Date().toISOString();
+            return true;
+          });
+          if (!change.customer) return sendJson(res, 404, { ok: false, message: `لم يتم العثور على البطاقة ${id}` });
+          if (stale) return staleReply(change.customer);
+          if (!change.saved) {
+            return sendJson(res, 400, { ok: false, message: `العميل لديه ${change.customer.stamps} من ${reqS} أختام فقط.`, customer: sanitizeCustomer(change.customer) });
+          }
+          const saved = change.customer;
 
           await db.addAuditLog({
             action: 'redeem',
@@ -1309,9 +1364,8 @@ const server = http.createServer(async (req, res) => {
             'بالعافية! تم صرف وجبتك المجانية',
             `بدأت دورتك الجديدة الآن (${saved.stamps}/${reqS}) في مطعم ${settings.restaurantName}.`
           );
-          const analytics = await db.getAnalytics({ todayKey, stampsRequired: reqS });
-          broadcast('customer_redeemed', { customer: sanitizeCustomer(saved), stats: analytics.stats });
-          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), stats: analytics.stats });
+          await broadcastCustomer('customer_redeemed', { customer: sanitizeCustomer(saved) }, id, settings);
+          return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), stats: await statsFor(scopeOf(user), settings) });
         }
       }
 
@@ -1320,7 +1374,7 @@ const server = http.createServer(async (req, res) => {
         if (!hasPerm(user, 'canExportCsv')) {
           return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية تصدير البيانات' });
         }
-        const customers = await db.listCustomers({ limit: 10000 });
+        const customers = await db.listCustomers({ limit: 1000000, branchId: scopeOf(user) });
         const rows = [['رقم البطاقة', 'اسم العميل', 'رقم الجوال', 'الأختام الحالية', 'مكافآت محفوظة', 'إجمالي الزيارات', 'المكافآت المصروفة', 'الجهاز', 'آخر زيارة']];
         for (const c of customers) {
           rows.push([
@@ -1374,15 +1428,15 @@ const server = http.createServer(async (req, res) => {
 
         // Admin Overview Bundle
         if (method === 'GET' && pathname === '/api/admin/overview') {
-          const scopeBranch = isManager ? user.branchId : null;
-          const standUrl = `${publicBaseUrl}/scan`;
+          const scopeBranch = scopeOf(user);
+          const standUrl = standUrlFor(publicBaseUrl, user.branchId);
           const [standQr, branches, staff, analytics, auditLogs, customers] = await Promise.all([
             makeQrBundle(standUrl, 380),
             db.listBranches({ activeOnly: false }),
             db.listStaff({ branchId: scopeBranch }),
             db.getAnalytics({ branchId: scopeBranch, todayKey, stampsRequired: settings.stampsRequired }),
             db.listAuditLogs({ branchId: scopeBranch, limit: 120 }),
-            db.listCustomers({ limit: 300 }),
+            db.listCustomers({ limit: 300, branchId: scopeBranch }),
           ]);
 
           return sendJson(res, 200, {
@@ -1400,7 +1454,32 @@ const server = http.createServer(async (req, res) => {
             analytics,
             auditLogs,
             customers: customers.map(sanitizeCustomer),
+            backup: isAdmin ? backup.latestBackup(BACKUPS_DIR) : null,
           });
+        }
+
+        // The stand code of one branch, or the shared one
+        if (method === 'GET' && pathname === '/api/admin/stand-qr') {
+          const asked = Number(parsedUrl.searchParams.get('branchId')) || null;
+          const branchId = scopeOf(user) || asked;
+          if (branchId && !(await db.getBranch(branchId))) return sendJson(res, 404, { ok: false, message: 'الفرع غير موجود' });
+          const url = standUrlFor(publicBaseUrl, branchId);
+          const qr = await makeQrBundle(url, 380);
+          return sendJson(res, 200, { ok: true, standUrl: url, standQrSvg: qr.svg, standQrDataUrl: qr.dataUrl });
+        }
+
+        // Full copy of the data, for keeping outside the hosting
+        if (method === 'GET' && pathname === '/api/admin/backup') {
+          if (!isAdmin) return sendJson(res, 403, { ok: false, message: 'النسخ الاحتياطي متاح للمدير العام فقط' });
+          const file = await backup.buildBackup(db);
+          await db.addAuditLog({ action: 'download_backup', actorUserId: user.id, actorName: user.fullName, branchName: 'الإدارة العامة' });
+          res.writeHead(200, {
+            'Content-Type': 'application/gzip',
+            'Content-Disposition': `attachment; filename="afiyetuz-${todayKey}.json.gz"`,
+            'Cache-Control': 'no-store',
+            'Content-Length': file.length,
+          });
+          return res.end(file);
         }
 
         // Audit Log Filter Endpoint
@@ -1567,6 +1646,7 @@ async function revokeCommonPinSessions() {
 db.init()
   .then(revokeCommonPinSessions)
   .then(() => {
+    backup.scheduleDailyBackups(db, BACKUPS_DIR, async () => getTodayKey((await db.getSettings()).timezoneOffsetHours));
     server.listen(PORT, HOST, () => {
       const apple = appleWallet.getStatus();
       const google = googleWallet.getStatus();

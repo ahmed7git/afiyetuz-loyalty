@@ -27,6 +27,14 @@
     return Boolean(state.user.permissions && state.user.permissions[perm]);
   }
 
+  const icon = (d) => `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    chat: icon('<path d="M21 11.500a8.400 8.400 0 0 1-12.300 7.400L3 21l2-5.600A8.400 8.400 0 1 1 21 11.500z"/>'),
+    card: icon('<rect x="2.500" y="5" width="19" height="14" rx="2"/><path d="M2.500 10h19M6.500 15h4"/>'),
+    edit: icon('<path d="M4 20h4L19.500 8.500a2.800 2.800 0 0 0-4-4L4 16z"/>'),
+    trash: icon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  };
+
   let armTimer = null;
   let toastTimer = null;
   let eventSource = null;
@@ -80,12 +88,21 @@
   }
 
   function renderDots(stamps, req) {
-    const full = stamps >= req;
     let html = '<span class="mini-dots" aria-hidden="true">';
+    for (let i = 1; i <= req; i++) html += `<span class="mini-dot${i <= stamps ? ' is-filled' : ''}"></span>`;
+    return `${html}</span>`;
+  }
+
+  // The customer's stamps as they appear on their card. next: the stamp about to be added.
+  function renderStampRow(stamps, req, next = 0) {
+    const cols = req <= 6 ? req : Math.ceil(req / 2);
+    let html = `<div class="stamp-row" style="--cols:${cols}" role="img" aria-label="${stamps} من ${req} أختام">`;
     for (let i = 1; i <= req; i++) {
-      html += `<span class="mini-dot${i <= stamps ? (full ? ' is-gold' : ' is-filled') : ''}"></span>`;
+      html += i <= stamps
+        ? '<span class="stamp-dot is-filled"><img src="/assets/stamp-dish.png" alt=""></span>'
+        : `<span class="stamp-dot${i === next ? ' is-next' : ''}">${i === next ? '+1' : i}</span>`;
     }
-    return `${html}</span> <strong class="ratio">${stamps} / ${req}</strong>`;
+    return `${html}</div>`;
   }
 
   async function api(url, opts = {}) {
@@ -98,7 +115,7 @@
       showPinGate();
       throw new Error(data.message || 'الرجاء تسجيل الدخول');
     }
-    if (!res.ok) throw new Error(data.message || 'حدث خطأ');
+    if (!res.ok) throw Object.assign(new Error(data.message || 'حدث خطأ'), { customer: data.customer });
     return data;
   }
 
@@ -176,13 +193,13 @@
     if (target !== 'scan') stopCamera();
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-view') === target));
     document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('is-active', s.id === `view-${target}`));
+    window.scrollTo(0, 0);
   }
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
   });
-  document.getElementById('goToStandPrintBtn').addEventListener('click', () => switchView('settings'));
-  document.getElementById('goToStandPrintBtn2').addEventListener('click', () => switchView('settings'));
+  
 
   // -------------------------------------------------------------------------
   // Rendering
@@ -196,7 +213,7 @@
     const isAdminOrMgr = u.role === 'admin' || u.role === 'branch_manager';
 
     document.getElementById('headerBrandName').textContent = u.fullName || `كاشير ${rest}`;
-    document.getElementById('headerBranchInfo').textContent = u.branchName ? `${u.branchName} · @${u.username || ''}` : 'جميع الفروع';
+    document.getElementById('headerBranchInfo').textContent = u.branchName || 'جميع الفروع';
     document.getElementById('adminShortcutBtn').classList.toggle('hidden', !isAdminOrMgr);
     document.getElementById('settingsAdminLink').classList.toggle('hidden', !isAdminOrMgr);
     document.getElementById('addManualCustBtn').classList.toggle('hidden', !can('canManualStamp'));
@@ -207,7 +224,7 @@
       `${u.fullName || ''}، ${u.branchName || 'جميع الفروع'}. التخزين: ${state.dbEngine === 'mysql' ? 'MySQL' : 'محلي'}.`;
 
     document.getElementById('offerSummaryText').textContent =
-      `${req} أختام: ${reward}.${s.oncePerDay ? ' ختم واحد يومياً لكل عميل.' : ''}`;
+      `كل ${req} أختام: ${reward}`;
 
     document.getElementById('statStampsToday').textContent = String(state.stats.stampsToday || 0);
     document.getElementById('statTotalCustomers').textContent = String(state.stats.totalCustomers || 0);
@@ -244,6 +261,7 @@
     hBadge.textContent = state.isHttps ? 'متصل بالإنترنت' : 'شبكة محلية';
     hBadge.classList.toggle('is-ready', state.isHttps);
     document.getElementById('publicUrlDisplay').textContent = state.standUrl || '';
+    if (state.standUrl) document.getElementById('tryScanLink').search = new URL(state.standUrl).search;
   }
 
   function renderStandControl() {
@@ -290,7 +308,7 @@
         renderStandControl();
         return;
       }
-      label.textContent = `${Math.ceil(leftMs / 1000)} ث`;
+      label.textContent = String(Math.ceil(leftMs / 1000));
       fill.style.transform = `scaleX(${Math.max(0, Math.min(1, leftMs / totalMs))})`;
     };
     tick();
@@ -308,22 +326,24 @@
     }
     const reqStamps = Number(state.settings.stampsRequired) || 5;
     box.classList.remove('hidden');
-    box.innerHTML = state.pendingRequests.map((r) => `
-      <article class="pending-card">
-        <h3 class="pending-title">عميل بانتظار الختم</h3>
-        <p class="pending-meta">
-          ${r.isNewCustomer
-            ? `<strong>عميل جديد</strong>، أول زيارة`
-            : `<strong>${esc(r.customerName || r.existingCardId)}</strong>، رصيده <span class="ratio">${r.currentStamps} / ${reqStamps}</span>`
-          }
-        </p>
-        ${r.unverified ? `<p class="unverified-note">بطاقة قديمة غير موثّقة. اسأل العميل عن اسمه أو جواله وطابقه${r.customerPhone ? ` (<span dir="ltr">${esc(r.customerPhone)}</span>)` : ''} قبل الموافقة.</p>` : ''}
-        <div class="pending-actions">
-          <button type="button" class="btn btn-success" data-req-action="approve" data-req-id="${esc(r.id)}">موافقة وإضافة ختم</button>
-          <button type="button" class="btn btn-reject" data-req-action="reject" data-req-id="${esc(r.id)}">رفض</button>
+    box.innerHTML = state.pendingRequests.map((r) => {
+      const full = r.currentStamps >= reqStamps;
+      return `
+      <article class="ticket is-waiting">
+        <p class="ticket-eyebrow">عميل بانتظار الختم</p>
+        <div class="ticket-head">
+          <h3 class="customer-name">${r.isNewCustomer ? 'عميل جديد' : esc(r.customerName || 'عضو بدون اسم')}</h3>
+          ${r.isNewCustomer ? '<span class="chip">أول زيارة</span>' : `<span class="serial-tag">${esc(r.existingCardId)}</span>`}
         </div>
-      </article>
-    `).join('');
+        ${renderStampRow(Math.min(r.currentStamps, reqStamps), reqStamps, r.currentStamps + 1)}
+        ${full ? '<p class="ticket-note">بطاقته مكتملة. الختم الجديد يحفظ مكافأته ويبدأ بطاقة جديدة.</p>' : ''}
+        ${r.unverified ? `<p class="unverified-note">بطاقة قديمة غير موثّقة. اسأل العميل عن اسمه أو جواله وطابقه${r.customerPhone ? ` (<span class="ratio">${esc(r.customerPhone)}</span>)` : ''} قبل الموافقة.</p>` : ''}
+        <div class="pending-actions">
+          <button type="button" class="btn btn-primary btn-xl" data-req-action="approve" data-req-id="${esc(r.id)}">موافقة</button>
+          <button type="button" class="btn btn-secondary btn-xl" data-req-action="reject" data-req-id="${esc(r.id)}">رفض</button>
+        </div>
+      </article>`;
+    }).join('');
   }
 
   function renderScanAlert(customer, extra = {}) {
@@ -339,17 +359,45 @@
     box.classList.toggle('is-reward', ready);
 
     document.getElementById('scanAlertTitle').textContent = ready
-      ? `المكافأة جاهزة للبطاقة ${customer.id}`
+      ? 'اكتملت الأختام، المكافأة جاهزة'
       : extra.isNewCustomer
-        ? `بطاقة جديدة ${customer.id} مع الختم الأول`
-        : `أُضيف ختم للبطاقة ${customer.id}`;
+        ? 'بطاقة جديدة مع الختم الأول'
+        : `أُضيف الختم${customer.name ? ` لـ ${customer.name}` : ''}`;
 
-    document.getElementById('scanAlertMeta').innerHTML =
-      `${renderDots(customer.stamps, req)} · الزيارات: ${customer.totalVisits || 1}`;
+    document.getElementById('scanAlertMeta').innerHTML = renderStampRow(Math.min(customer.stamps, req), req);
     document.getElementById('quickNameInput').value = customer.name || '';
     document.getElementById('quickPhoneInput').value = customer.phone || '';
     document.getElementById('quickWhatsappBtn').href = buildWhatsAppUrl(customer);
     document.getElementById('quickRedeemBtn').classList.toggle('hidden', !ready);
+  }
+
+  // The phone holds only the latest cards. Searching and filtering also ask the server, which knows them all.
+  let searchTimer = null;
+  let searchSeq = 0;
+  function searchServer() {
+    clearTimeout(searchTimer);
+    const q = document.getElementById('custSearchInput').value.trim();
+    const filter = state.filter === 'all' ? '' : state.filter;
+    if (!q && !filter) return;
+    searchTimer = setTimeout(async () => {
+      const seq = ++searchSeq;
+      try {
+        const res = await api(`/api/customers?${new URLSearchParams({ q, filter })}`);
+        if (seq !== searchSeq) return;
+        res.customers.forEach(upsertCustomer);
+        renderCustomersList();
+      } catch (err) { showToast(err.message); }
+    }, 250);
+  }
+
+  // Someone else changed this card first: show its real balance along with the message.
+  function showActionError(err) {
+    if (err.customer) {
+      upsertCustomer(err.customer);
+      if (state.lastScannedCustomer && state.lastScannedCustomer.id === err.customer.id) renderScanAlert(err.customer);
+      renderAll();
+    }
+    showToast(err.message);
   }
 
   function renderCustomersList() {
@@ -367,6 +415,7 @@
       }
       return true;
     });
+    const hidden = !q && state.filter === 'all' ? (state.stats.totalCustomers || 0) - list.length : 0;
 
     if (!list.length) {
       container.innerHTML = '<div class="list-empty">لا توجد بطاقات مطابقة</div>';
@@ -380,24 +429,26 @@
           <div class="customer-item-top">
             <div>
               <div class="customer-name${c.name ? '' : ' is-unnamed'}">${esc(c.name || 'بدون اسم')}</div>
-              <div class="customer-meta"><span class="serial-tag">${esc(c.id)}</span>${c.phone ? ` · <span class="ratio">${esc(c.phone)}</span>` : ''}</div>
+              <div class="customer-meta"><span class="ratio">${esc(c.id)}</span>${c.phone ? `<span class="ratio">${esc(c.phone)}</span>` : ''}</div>
             </div>
             <div class="customer-stamps">
-              <span>${renderDots(c.stamps, req)}</span>
-              ${ready ? '<span class="mini-badge is-reward">مكافأة جاهزة</span>' : ''}
+              ${ready ? '<span class="mini-badge is-reward">مكافأة جاهزة</span>' : `<strong class="ratio">${c.stamps} / ${req}</strong>`}
+              ${renderDots(Math.min(c.stamps, req), req)}
             </div>
           </div>
           <div class="customer-actions">
-            ${ready && can('canRedeemReward') ? `<button type="button" class="btn btn-gold btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف المكافأة</button>` : ''}
+            ${ready && can('canRedeemReward') ? `<button type="button" class="btn btn-primary btn-sm" data-action="redeem" data-id="${esc(c.id)}">صرف</button>` : ''}
             ${can('canManualStamp') ? `<button type="button" class="btn btn-soft btn-sm" data-action="stamp" data-id="${esc(c.id)}">إضافة ختم</button>` : ''}
-            <a href="${esc(buildWhatsAppUrl(c))}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">واتساب</a>
-            <a href="/card?id=${encodeURIComponent(c.cardRef || c.id)}" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">البطاقة</a>
-            ${can('canEditCustomer') ? `<button type="button" class="btn btn-quiet btn-sm" data-action="edit" data-id="${esc(c.id)}">تعديل</button>` : ''}
-            ${can('canDeleteCustomer') ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${esc(c.id)}">حذف</button>` : ''}
+            <span class="customer-icons">
+              <a href="${esc(buildWhatsAppUrl(c))}" target="_blank" rel="noopener" class="icon-btn is-whatsapp" aria-label="إرسال البطاقة عبر واتساب" title="واتساب">${ICONS.chat}</a>
+              <a href="/card?id=${encodeURIComponent(c.cardRef || c.id)}" target="_blank" rel="noopener" class="icon-btn" aria-label="عرض البطاقة" title="عرض البطاقة">${ICONS.card}</a>
+              ${can('canEditCustomer') ? `<button type="button" class="icon-btn" data-action="edit" data-id="${esc(c.id)}" aria-label="تعديل" title="تعديل">${ICONS.edit}</button>` : ''}
+              ${can('canDeleteCustomer') ? `<button type="button" class="icon-btn is-danger" data-action="delete" data-id="${esc(c.id)}" aria-label="حذف" title="حذف">${ICONS.trash}</button>` : ''}
+            </span>
           </div>
         </article>
       `;
-    }).join('');
+    }).join('') + (hidden > 0 ? `<p class="list-more">هذه آخر ${list.length} بطاقة. ابحث بالاسم أو الجوال أو الرقم للوصول إلى ${hidden} أخرى.</p>` : '');
   }
 
   function populateSettings() {}
@@ -486,7 +537,7 @@
     document.getElementById('scannedCustomerCard').classList.remove('hidden');
     document.getElementById('scName').textContent = customer.name || 'عضو عافيتوز';
     document.getElementById('scSerial').textContent = customer.id;
-    document.getElementById('scMeta').innerHTML = `${renderDots(customer.stamps, req)} · الزيارات: ${customer.totalVisits || 0}`;
+    document.getElementById('scMeta').innerHTML = renderStampRow(Math.min(customer.stamps, req), req);
     document.getElementById('scWhatsappBtn').href = buildWhatsAppUrl(customer);
     document.getElementById('scRedeemBtn').classList.toggle('hidden', !ready);
   }
@@ -506,6 +557,8 @@
       stopCamera();
       upsertCustomer(res.customer);
       showCameraCustomer(res.customer, res.verified);
+      document.activeElement?.blur();
+      document.getElementById('scannedCustomerCard').scrollIntoView({ block: 'center', behavior: 'smooth' });
       showToast(`تم قراءة البطاقة ${res.customer.id}!`);
       return true;
     } catch (err) {
@@ -633,6 +686,8 @@
     } catch (err) { showToast(err.message); }
   });
 
+  document.getElementById('scanAlertClose').addEventListener('click', () => renderScanAlert(null));
+
   document.getElementById('quickRedeemBtn').addEventListener('click', () => {
     if (state.lastScannedCustomer) runCustomerAction('redeem', state.lastScannedCustomer.id);
   });
@@ -646,14 +701,14 @@
       try {
         const res = await api(`/api/customers/${encodeURIComponent(id)}/stamp`, {
           method: 'POST',
-          body: JSON.stringify({ delta: 1 }),
+          body: JSON.stringify({ delta: 1, seenVisits: c.totalVisits }),
         });
         upsertCustomer(res.customer);
         state.stats = res.stats;
         if (state.lastScannedCustomer && state.lastScannedCustomer.id === id) renderScanAlert(res.customer);
         renderAll();
         showToast(`تم إضافة ختم لـ ${id}`);
-      } catch (err) { showToast(err.message); }
+      } catch (err) { showActionError(err); }
       return;
     }
 
@@ -662,13 +717,13 @@
       const caution = scanned && !state.scannedVerified ? 'تنبيه: لم يتم التحقق من هوية صاحب البطاقة.\n' : '';
       if (!window.confirm(`${caution}تأكيد صرف «${state.settings.rewardTitle || 'الوجبة المجانية'}» للعميل ${c.name || c.id}؟`)) return;
       try {
-        const res = await api(`/api/customers/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: '{}' });
+        const res = await api(`/api/customers/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: JSON.stringify({ seenRedeemed: c.rewardsRedeemed }) });
         upsertCustomer(res.customer);
         state.stats = res.stats;
         if (state.lastScannedCustomer && state.lastScannedCustomer.id === id) renderScanAlert(res.customer);
         renderAll();
         showToast(`تم صرف الوجبة المجانية للعميل ${id}!`);
-      } catch (err) { showToast(err.message); }
+      } catch (err) { showActionError(err); }
       return;
     }
 
@@ -689,12 +744,13 @@
     if (btn) runCustomerAction(btn.getAttribute('data-action'), btn.getAttribute('data-id'));
   });
 
-  document.getElementById('custSearchInput').addEventListener('input', renderCustomersList);
+  document.getElementById('custSearchInput').addEventListener('input', () => { renderCustomersList(); searchServer(); });
   document.querySelectorAll('.pill-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.filter = btn.getAttribute('data-filter');
       document.querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
       renderCustomersList();
+      searchServer();
     });
   });
 
@@ -705,6 +761,7 @@
     document.getElementById('editName').value = c ? (c.name || '') : '';
     document.getElementById('editPhone').value = c ? (c.phone || '') : '';
     document.getElementById('editStamps').value = c ? (c.stamps || 0) : 1;
+    document.getElementById('editStamps').dataset.shown = document.getElementById('editStamps').value;
     document.getElementById('customerModal').classList.remove('hidden');
   }
   function closeModal() { document.getElementById('customerModal').classList.add('hidden'); }
@@ -721,8 +778,9 @@
     const body = {
       name: document.getElementById('editName').value,
       phone: document.getElementById('editPhone').value,
-      stamps: Number(document.getElementById('editStamps').value) || 0,
     };
+    const stamps = Number(document.getElementById('editStamps').value) || 0;
+    if (!id || stamps !== Number(document.getElementById('editStamps').dataset.shown)) body.stamps = stamps;
     try {
       const res = id
         ? await api(`/api/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })
@@ -783,6 +841,12 @@
       if (p.stats) state.stats = p.stats;
       renderAll();
     });
+    eventSource.addEventListener('customer_deleted', (e) => {
+      const p = JSON.parse(e.data);
+      state.customers = state.customers.filter((c) => c.id !== p.id);
+      if (p.stats) state.stats = p.stats;
+      renderAll();
+    });
     eventSource.addEventListener('settings_updated', (e) => {
       const p = JSON.parse(e.data);
       state.settings = p.settings;
@@ -796,6 +860,7 @@
     Object.assign(state, data);
     populateSettings();
     renderAll();
+    searchServer();
     connectSse();
   }
 

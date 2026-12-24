@@ -1,17 +1,20 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v13';
+const CACHE_NAME = 'afiyetuz-loyalty-v20';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
   '/css/tokens.css',
   '/css/card.css',
   '/js/card.js',
+  '/js/theme.js',
   '/assets/logo.svg',
   '/assets/logo.png',
   '/assets/stamp-dish.png',
   '/assets/card-ornament-top.svg',
   '/assets/card-ornament-bottom.svg',
+  '/assets/card-ornament-top-dark.svg',
+  '/assets/card-ornament-bottom-dark.svg',
   '/assets/wordmark.svg',
   '/assets/icon-192.png',
   '/assets/apple-touch-icon.png',

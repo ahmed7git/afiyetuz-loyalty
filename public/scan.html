@@ -3,37 +3,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F6F5F3">
+  <meta name="theme-color" content="#FFFFFF">
   <title>تسجيل ختمك — مطعم عافيتوز</title>
   <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <style>
-    body { min-height: 100dvh; display: grid; place-items: center; padding: 24px 20px; }
-    .scan-shell { width: 100%; max-width: 380px; text-align: center; }
-    .scan-logo { width: 148px; margin: 0 auto 32px; }
-    h1 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 700; line-height: 1.35; }
-    p { margin: 0 auto; max-width: 32ch; color: var(--ink-secondary); text-wrap: balance; }
-    .actions { margin-top: 28px; display: grid; gap: 10px; }
-    .actions .btn { width: 100%; min-height: 52px; }
-    .progress { width: 160px; height: 4px; margin: 26px auto 0; border-radius: 2px; background: var(--border-subtle); overflow: hidden; }
-    .progress::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--brand-red); animation: slide 1.3s ease-in-out infinite alternate; }
-    @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-150%); } }
+    body { min-height: 100dvh; display: grid; place-items: center; padding: 20px 14px; }
+    .scan-shell { width: 100%; max-width: 440px; text-align: center; }
+    .frame { max-width: none; }
+    .scan-body { display: grid; align-content: center; min-height: 300px; }
+    .scan-body section:not(.hidden) { display: grid; justify-items: center; }
+    h1 { margin: 22px 0 4px; font-size: 1.45rem; font-weight: 700; line-height: 1.4; }
+    p { margin: 0; max-width: 30ch; color: var(--ink-secondary); text-wrap: balance; }
+    .actions { width: 100%; margin-top: 24px; display: grid; gap: 10px; }
+    .stamping { display: grid; grid-template-columns: repeat(3, 14px); gap: 10px; margin-top: 26px; }
+    .stamping span { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 50%; animation: fillDot 1.5s infinite; }
+    .stamping span:nth-child(2) { animation-delay: 0.25s; }
+    .stamping span:nth-child(3) { animation-delay: 0.5s; }
+    @keyframes fillDot { 0%, 60%, 100% { background: transparent; } 25% { background: var(--line); } }
   </style>
 </head>
 <body>
   <main class="scan-shell">
-    <img src="/assets/logo.svg" alt="شعار مطعم عافيتوز" class="scan-logo">
+    <div class="frame">
+    <img src="/assets/card-ornament-top.svg" alt="" class="frame-ornament">
+    <div class="frame-body has-bottom scan-body">
+    <img src="/assets/wordmark.svg" alt="عافيتوز" class="wordmark">
 
     <section id="loadingView">
       <h1>أهلاً بك في عافيتوز</h1>
       <p>نتحقق من بطاقتك</p>
-      <div class="progress" aria-hidden="true"></div>
+      <div class="stamping" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
 
     <section id="waitingView" class="hidden">
       <h1>بانتظار تأكيد الكاشير</h1>
       <p>أخبر الكاشير أنك مسحت الكود، وسيظهر ختمك هنا مباشرة.</p>
-      <div class="progress" aria-hidden="true"></div>
+      <div class="stamping" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="actions">
         <a id="waitingCardBtn" href="/card" class="btn btn-secondary hidden">عرض بطاقتي الحالية</a>
       </div>
@@ -43,10 +50,13 @@
       <h1 id="infoTitle">لم يتم تأكيد الختم</h1>
       <p id="infoMsg">اطلب من الكاشير تفعيل الاستاند ثم امسح الكود مجدداً.</p>
       <div class="actions">
-        <button id="retryScanBtn" type="button" class="btn btn-primary">إعادة المحاولة</button>
+        <button id="retryScanBtn" type="button" class="btn btn-primary btn-xl">إعادة المحاولة</button>
         <a id="infoCardBtn" href="/card" class="btn btn-secondary hidden">عرض بطاقتي الحالية</a>
       </div>
     </section>
+    </div>
+    <img src="/assets/card-ornament-bottom.svg" alt="" class="frame-ornament is-bottom">
+    </div>
   </main>
 
   <script>

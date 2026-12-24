@@ -11,6 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/assets/icon-192.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/card.css">
 </head>
@@ -70,10 +71,16 @@
       <img src="/assets/card-ornament-bottom.svg" alt="" class="pass-ornament is-bottom">
     </article>
 
-    <section id="emptyState" class="empty-card-state hidden">
-      <img src="/assets/logo.svg" alt="شعار عافيتوز">
-      <h1>مرحباً بك في مطعم عافيتوز</h1>
-      <p>لا توجد بطاقة على هذا الجوال بعد. امسح الكود الموجود على طاولة الكاشير لتحصل على بطاقتك وختمك الأول.</p>
+    <section id="emptyState" class="welcome hidden">
+      <img src="/assets/wordmark.svg" alt="عافيتوز" class="wordmark">
+      <h1>كل زيارة تقرّبك من <mark>وجبة مجانية</mark></h1>
+      <p class="welcome-lead">بطاقة ولاء على جوالك، بدون تحميل تطبيق.</p>
+      <img src="/assets/stamp-dish.png" alt="" class="welcome-dish">
+      <ol class="welcome-steps">
+        <li><span class="step-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg></span><strong>امسح الكود</strong><span>تجده عند الكاشير، وتظهر بطاقتك فوراً.</span></li>
+        <li><span class="step-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.300l2.700 2.700L16 9.500"/></svg></span><strong>اجمع أختامك</strong><span>ختم مع كل زيارة، من أي فرع.</span></li>
+        <li><span class="step-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.500 3 8 3a2 2 0 0 0 0 4zM12 7s1.500-4 4-4a2 2 0 0 1 0 4z"/></svg></span><strong>استلم مكافأتك</strong><span>أكمل البطاقة واعرضها على الكاشير.</span></li>
+      </ol>
     </section>
 
     <div id="passActions" class="pass-actions hidden">
@@ -137,6 +144,8 @@
       <h2 class="branches-panel-title">فروعنا</h2>
       <ul id="branchesMiniList" class="branch-mini-list"></ul>
     </section>
+
+    <div class="theme-row"><button type="button" class="btn btn-quiet" data-theme-toggle="label"></button></div>
   </main>
 
   <!-- Install to Home Screen Sheet -->

@@ -3,183 +3,158 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#21130F">
+  <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="كاشير عافيتوز">
   <title>كاشير عافيتوز — استاند بطاقة الولاء</title>
   <link rel="manifest" href="/manifest-cashier.webmanifest">
   <link rel="icon" type="image/png" href="/assets/icon-192.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/cashier.css">
 </head>
 <body class="cashier-page">
   <!-- Cashier Login Gate (Username + PIN per Cashier / Branch) -->
   <section id="pinGate" class="gate">
-    <div class="ornament is-bottom" aria-hidden="true"></div>
-    <div class="gate-card">
-      <img src="/assets/logo.svg" alt="عافيتوز" class="gate-logo">
-      <h1 class="gate-title">تطبيق الكاشير</h1>
-      <p class="gate-sub">ادخل بحسابك في فرعك</p>
-      <form id="pinForm" class="gate-form">
-        <div class="field">
-          <label for="usernameInput" class="field-label">اسم المستخدم</label>
-          <input id="usernameInput" type="text" class="input" dir="ltr" value="cashier1" autocomplete="username" required>
-        </div>
-        <div class="field">
-          <label for="pinInput" class="field-label">الرمز السري</label>
-          <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" class="input pin-input" dir="ltr" required>
-        </div>
-        <div id="newPinField" class="field hidden">
-          <label for="newPinInput" class="field-label">الرمز السري الجديد (6 خانات أو أكثر)</label>
-          <input id="newPinInput" type="password" minlength="6" autocomplete="new-password" class="input pin-input" dir="ltr">
-        </div>
-        <p id="pinError" class="gate-error hidden" role="alert"></p>
-        <button type="submit" class="btn btn-primary btn-block btn-xl">دخول</button>
-        <a href="/admin" class="btn btn-quiet btn-block">لوحة الإدارة</a>
-      </form>
+    <div class="frame">
+      <img src="/assets/card-ornament-top.svg" alt="" class="frame-ornament">
+      <div class="frame-body has-bottom">
+        <img src="/assets/wordmark.svg" alt="عافيتوز" class="wordmark">
+        <h1 class="gate-title">تطبيق الكاشير</h1>
+        <form id="pinForm" class="gate-form">
+          <div class="field">
+            <label for="usernameInput" class="field-label">اسم المستخدم</label>
+            <input id="usernameInput" type="text" class="input" dir="ltr" value="cashier1" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="pinInput" class="field-label">الرمز السري</label>
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" class="input pin-input" dir="ltr" required>
+          </div>
+          <div id="newPinField" class="field hidden">
+            <label for="newPinInput" class="field-label">الرمز السري الجديد (6 خانات أو أكثر)</label>
+            <input id="newPinInput" type="password" minlength="6" autocomplete="new-password" class="input pin-input" dir="ltr">
+          </div>
+          <p id="pinError" class="gate-error hidden" role="alert"></p>
+          <button type="submit" class="btn btn-primary btn-block btn-xl">دخول</button>
+          <a href="/admin" class="btn btn-quiet btn-block">لوحة الإدارة</a>
+        </form>
+      </div>
+      <img src="/assets/card-ornament-bottom.svg" alt="" class="frame-ornament is-bottom">
     </div>
   </section>
 
   <!-- Authenticated Mobile Cashier App -->
   <div id="appRoot" class="hidden">
     <header class="app-header">
-      <div class="app-header-inner">
-        <div class="brand-row">
-          <img src="/assets/logo.svg" alt="شعار عافيتوز" class="brand-logo">
-          <div>
-            <h1 id="headerBrandName" class="brand-title">كاشير عافيتوز</h1>
-            <p id="headerBranchInfo" class="brand-sub">الفرع الرئيسي</p>
-          </div>
+      <div class="app-header-inner glass-bar">
+        <img src="/assets/wordmark.svg" alt="عافيتوز" class="app-wordmark">
+        <div class="app-who">
+          <h1 id="headerBrandName" class="brand-title">الكاشير</h1>
+          <p id="headerBranchInfo" class="brand-sub"></p>
         </div>
-        <a id="adminShortcutBtn" href="/admin" class="btn btn-secondary btn-sm hidden">لوحة الإدارة</a>
+        <button type="button" class="icon-btn" data-theme-toggle></button>
+        <a id="adminShortcutBtn" href="/admin" class="btn btn-secondary btn-sm hidden">الإدارة</a>
       </div>
     </header>
 
     <main class="app-shell">
       <!-- VIEW 1: PRINTED TABLETOP STAND CONTROL -->
       <section id="view-issue" class="view-section is-active">
-        <div class="stats-strip">
-          <div class="stat-tile">
-            <span class="stat-label">أختام اليوم</span>
-            <span id="statStampsToday" class="stat-value">0</span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">العملاء</span>
-            <span id="statTotalCustomers" class="stat-value">0</span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">مكافآت جاهزة</span>
-            <span id="statReadyRewards" class="stat-value is-gold">0</span>
-          </div>
-        </div>
-
         <!-- Instant Approval Popups when Customer Scans Printed Stand -->
         <div id="pendingRequestsBox" class="pending-list hidden"></div>
 
-        <!-- Single Printed Stand Controller -->
-        <div class="panel">
-          <h2 class="panel-title">استاند الأختام</h2>
-          <p id="offerSummaryText" class="panel-sub"></p>
-
-          <div class="mode-switch" role="group" aria-label="وضع تشغيل الاستاند">
-            <button type="button" class="mode-btn is-active" data-stand-mode="secure">بتأكيد الكاشير</button>
-            <button type="button" class="mode-btn" data-stand-mode="auto">تلقائي</button>
-          </div>
-
-          <!-- Secure Mode: Idle -->
-          <div id="standIdleView" class="stand-state">
-            <button id="armStandBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الاستاند للعميل التالي</button>
-            <p class="stand-hint">يُقفل بعد مسحة واحدة. وإذا مسح العميل الكود قبل فتحه، يصلك طلب موافقة هنا.</p>
-            <div class="stand-links">
-              <button id="goToStandPrintBtn" type="button" class="btn btn-quiet btn-sm">طباعة الاستاند</button>
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">تجربة المسح</a>
-            </div>
-          </div>
-
-          <!-- Secure Mode: Armed & Ready for 1 Scan -->
-          <div id="standArmedView" class="stand-state hidden">
-            <h3 class="stand-armed-title">الاستاند مفتوح لمسحة واحدة</h3>
-            <p class="panel-sub">اطلب من العميل مسح الكود بكاميرا جواله.</p>
-            <div class="countdown-bar">
-              <div class="countdown-row">
-                <span>يُقفل بعد</span>
-                <span id="countdownLabel" class="tabular">90 ث</span>
-              </div>
-              <div class="track"><div id="countdownFill" class="fill"></div></div>
-            </div>
-            <div class="action-row">
-              <button id="disarmStandBtn" type="button" class="btn btn-secondary grow">إغلاق الاستاند</button>
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet">تجربة المسح</a>
-            </div>
-          </div>
-
-          <!-- Auto Mode: Zero-Click Instant Stamping -->
-          <div id="standAutoView" class="stand-state hidden">
-            <h3 class="stand-armed-title">الاستاند يعمل تلقائياً</h3>
-            <p id="autoModeDesc" class="stand-hint"></p>
-            <div class="stand-links">
-              <button id="goToStandPrintBtn2" type="button" class="btn btn-quiet btn-sm">طباعة الاستاند</button>
-              <a href="/scan" target="_blank" rel="noopener" class="btn btn-quiet btn-sm">تجربة المسح</a>
-            </div>
-          </div>
-        </div>
-
         <!-- Instant Post-Scan Control Card -->
         <div id="scanAlertBox" class="scan-alert hidden">
-          <h3 id="scanAlertTitle" class="scan-alert-title">تم تسجيل الختم!</h3>
-          <div id="scanAlertMeta" class="scan-alert-meta"></div>
+          <div class="scan-alert-head">
+            <h3 id="scanAlertTitle" class="scan-alert-title"></h3>
+            <button id="scanAlertClose" type="button" class="icon-btn" aria-label="إغلاق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
+          <div id="scanAlertMeta"></div>
 
           <form id="quickProfileForm" class="form-stack">
             <input id="quickNameInput" type="text" class="input" placeholder="اسم العميل" aria-label="اسم العميل">
             <input id="quickPhoneInput" type="tel" class="input" dir="ltr" placeholder="رقم الجوال" aria-label="رقم الجوال">
-            <div class="action-row">
-              <button id="quickRedeemBtn" type="button" class="btn btn-gold grow hidden">صرف المكافأة</button>
-              <button type="submit" class="btn btn-dark grow">حفظ الاسم</button>
-              <a id="quickWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">واتساب</a>
+            <button id="quickRedeemBtn" type="button" class="btn btn-primary btn-block btn-xl hidden">صرف المكافأة</button>
+            <div class="action-pair">
+              <button type="submit" class="btn btn-soft">حفظ الاسم</button>
+              <a id="quickWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.500a8.400 8.400 0 0 1-12.300 7.400L3 21l2-5.600A8.400 8.400 0 1 1 21 11.500z"/></svg><span>واتساب</span></a>
             </div>
           </form>
+        </div>
+        <!-- Stand control: the loyalty card's own frame -->
+        <div class="frame stand-frame">
+          <img src="/assets/card-ornament-top.svg" alt="" class="frame-ornament">
+          <div class="frame-body">
+            <h2 id="standTitle" class="stand-title">استاند الأختام</h2>
+            <p id="offerSummaryText" class="stand-offer"></p>
+
+            <div id="standIdleView">
+              <button id="armStandBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الاستاند للعميل التالي</button>
+              <p class="stand-hint">يُقفل بعد مسحة واحدة. وإذا مسح العميل قبل فتحه، يصلك طلب موافقة هنا.</p>
+            </div>
+
+            <div id="standArmedView" class="hidden">
+              <p class="stand-state-line">الاستاند مفتوح، اطلب من العميل مسح الكود</p>
+              <div class="countdown" role="timer"><span id="countdownLabel" class="tabular">90</span></div>
+              <div class="track"><div id="countdownFill" class="fill"></div></div>
+              <button id="disarmStandBtn" type="button" class="btn btn-secondary btn-block">إغلاق الاستاند</button>
+            </div>
+
+            <div id="standAutoView" class="hidden">
+              <p class="stand-state-line">يعمل تلقائياً</p>
+              <p id="autoModeDesc" class="stand-hint"></p>
+            </div>
+
+            <div class="mode-switch" role="group" aria-label="طريقة تسجيل الختم">
+              <button type="button" class="mode-btn is-active" data-stand-mode="secure">بتأكيد الكاشير</button>
+              <button type="button" class="mode-btn" data-stand-mode="auto">تلقائي</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-strip">
+          <div class="stat-tile"><span id="statStampsToday" class="stat-value">0</span><span class="stat-label">أختام اليوم</span></div>
+          <div class="stat-tile"><span id="statReadyRewards" class="stat-value">0</span><span class="stat-label">مكافآت جاهزة</span></div>
+          <div class="stat-tile"><span id="statTotalCustomers" class="stat-value">0</span><span class="stat-label">العملاء</span></div>
         </div>
       </section>
 
-      <!-- VIEW 2: SCAN CUSTOMER WALLET PASS (CASHIER PHONE CAMERA) -->
+      <!-- VIEW 2: SCAN CUSTOMER CARD -->
       <section id="view-scan" class="view-section">
-        <div class="panel">
-          <h2 class="panel-title">مسح بطاقة العميل</h2>
-          <p class="panel-sub">لصرف مكافأة أو إضافة ختم يدوي</p>
-
-          <div class="camera-box">
-            <video id="cameraVideo" playsinline muted class="hidden"></video>
-            <div id="cameraReticle" class="camera-reticle hidden"></div>
-            <div id="cameraPlaceholder" class="camera-placeholder">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 12h10"/></svg>
-              <span>وجّه الكاميرا نحو كود البطاقة</span>
-            </div>
+        <div class="camera-box">
+          <video id="cameraVideo" playsinline muted class="hidden"></video>
+          <div id="cameraReticle" class="camera-reticle hidden">
+            <svg viewBox="0 0 310 310" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="M4 62V34A30 30 0 0 1 34 4h28M248 4h28a30 30 0 0 1 30 30v28M306 248v28a30 30 0 0 1-30 30h-28M62 306H34a30 30 0 0 1-30-30v-28"/></svg>
           </div>
-          <button id="toggleCameraBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الكاميرا للمسح</button>
-          <canvas id="scanCanvas" class="hidden"></canvas>
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <svg width="92" height="92" viewBox="0 0 310 310" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true"><path d="M6 72V38A32 32 0 0 1 38 6h34M238 6h34a32 32 0 0 1 32 32v34M304 238v34a32 32 0 0 1-32 32h-34M72 304H38a32 32 0 0 1-32-32v-34"/><path d="M70 155h170"/></svg>
+            <span>امسح كود بطاقة العميل لصرف مكافأة أو إضافة ختم</span>
+          </div>
         </div>
+        <button id="toggleCameraBtn" type="button" class="btn btn-primary btn-block btn-xl">فتح الكاميرا للمسح</button>
+        <canvas id="scanCanvas" class="hidden"></canvas>
 
-        <div class="panel">
-          <label for="manualSerialInput" class="panel-title">أو اكتب رقم البطاقة</label>
-          <form id="manualSerialForm" class="inline-form">
-            <input id="manualSerialInput" type="text" class="input" dir="ltr" placeholder="AF-1001" autocapitalize="characters">
-            <button type="submit" class="btn btn-dark">بحث</button>
-          </form>
+        <form id="manualSerialForm" class="manual-form">
+          <label for="manualSerialInput" class="field-label">أو اكتب رقم البطاقة</label>
+          <div class="inline-form">
+            <input id="manualSerialInput" type="text" class="input" dir="ltr" placeholder="AF-1001" autocapitalize="characters" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn btn-secondary">بحث</button>
+          </div>
+        </form>
 
-          <div id="scannedCustomerCard" class="scanned-card hidden">
-            <div class="customer-item-top" style="margin-bottom:14px;">
-              <div>
-                <div class="customer-name" id="scName"></div>
-                <div class="customer-meta" id="scMeta"></div>
-              </div>
-              <span class="serial-tag" id="scSerial"></span>
-            </div>
-            <p id="scWarning" class="unverified-note hidden" role="alert">رقم البطاقة وحده لا يثبت هوية صاحبها. طابق الاسم أو رقم الجوال مع العميل قبل أي عملية.</p>
-            <div class="action-row">
-              <button id="scRedeemBtn" type="button" class="btn btn-gold grow hidden">صرف المكافأة</button>
-              <button id="scAddStampBtn" type="button" class="btn btn-soft grow">إضافة ختم</button>
-              <a id="scWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp">واتساب</a>
+        <div id="scannedCustomerCard" class="ticket hidden" tabindex="-1">
+          <div class="ticket-head">
+            <div class="customer-name" id="scName"></div>
+            <span class="serial-tag" id="scSerial"></span>
+          </div>
+          <div id="scMeta"></div>
+          <p id="scWarning" class="unverified-note hidden" role="alert">رقم البطاقة وحده لا يثبت هوية صاحبها. طابق الاسم أو رقم الجوال مع العميل قبل أي عملية.</p>
+          <div class="form-stack">
+            <button id="scRedeemBtn" type="button" class="btn btn-primary btn-block btn-xl hidden">صرف المكافأة</button>
+            <div class="action-pair">
+              <button id="scAddStampBtn" type="button" class="btn btn-soft">إضافة ختم</button>
+              <a id="scWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.500a8.400 8.400 0 0 1-12.300 7.400L3 21l2-5.600A8.400 8.400 0 1 1 21 11.500z"/></svg><span>واتساب</span></a>
             </div>
           </div>
         </div>
@@ -188,17 +163,17 @@
       <!-- VIEW 3: CUSTOMERS LIST -->
       <section id="view-customers" class="view-section">
         <div class="customer-tools">
-          <div class="inline-form" style="margin:0;">
-            <input id="custSearchInput" type="search" class="input" placeholder="الاسم أو الجوال أو رقم البطاقة" aria-label="بحث في العملاء">
-            <button id="addManualCustBtn" type="button" class="btn btn-primary">عميل جديد</button>
+          <div class="inline-form">
+            <label class="search-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="visually-hidden">بحث في العملاء</span>
+              <input id="custSearchInput" type="search" class="input" placeholder="الاسم أو الجوال أو الرقم" autocomplete="off">
+            </label>
+            <button id="addManualCustBtn" type="button" class="btn btn-primary add-btn" aria-label="عميل جديد"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
-          <div class="customer-tools-row">
-            <div class="filter-pills">
-              <button type="button" class="pill-btn is-active" data-filter="all">الكل</button>
-              <button type="button" class="pill-btn" data-filter="ready">جاهز للمكافأة</button>
-              <button type="button" class="pill-btn" data-filter="unnamed">بدون اسم</button>
-            </div>
-            <a id="exportCsvBtn" href="/api/export/csv" class="btn btn-quiet btn-sm">تصدير</a>
+          <div class="filter-pills" role="group" aria-label="تصفية العملاء">
+            <button type="button" class="pill-btn is-active" data-filter="all">الكل</button>
+            <button type="button" class="pill-btn" data-filter="ready">مكافأة جاهزة</button>
+            <button type="button" class="pill-btn" data-filter="unnamed">بدون اسم</button>
+            <a id="exportCsvBtn" href="/api/export/csv" class="icon-btn export-btn" aria-label="تصدير العملاء إلى Excel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg></a>
           </div>
         </div>
 
@@ -207,26 +182,23 @@
 
       <!-- VIEW 4: PRINTABLE STAND POSTER + WALLET STATUS + SETTINGS -->
       <section id="view-settings" class="view-section">
-        <!-- Printable Single QR Tabletop Stand -->
-        <div class="panel">
-          <div class="no-print">
-            <h2 class="panel-title">استاند الطاولة</h2>
-            <p class="panel-sub" style="margin-bottom:16px;">كود واحد ثابت لكل العملاء. اطبعه وضعه عند الكاشير.</p>
-          </div>
-
-          <article id="standPosterSheet" class="stand-poster">
-            <img src="/assets/logo.svg" alt="شعار عافيتوز" class="stand-poster-logo">
-            <h3 id="posterRestName" class="stand-poster-title">بطاقة ولاء مطعم عافيتوز</h3>
-            <div id="posterOfferPill" class="stand-poster-offer">اجمع 5 أختام
-الوجبة السادسة مجاناً</div>
-            <div id="standPosterQrBox" class="stand-poster-qr" aria-label="كود الاستاند الثابت"></div>
-            <p class="stand-poster-foot">امسح الكود بكاميرا جوالك لتسجيل ختمك، بدون تحميل تطبيق</p>
+        <div class="poster-block">
+          <article class="frame stand-poster">
+            <img src="/assets/card-ornament-top.svg" alt="" class="frame-ornament">
+            <div class="frame-body">
+              <img src="/assets/wordmark.svg" alt="" class="wordmark">
+              <h3 id="posterRestName" class="visually-hidden">بطاقة ولاء مطعم عافيتوز</h3>
+              <div id="posterOfferPill" class="stand-poster-offer"></div>
+              <div id="standPosterQrBox" class="stand-poster-qr" aria-label="كود الاستاند"></div>
+              <p class="stand-poster-foot">امسح الكود بكاميرا جوالك لتسجيل ختمك، بدون تحميل تطبيق</p>
+            </div>
+            <img src="/assets/card-ornament-bottom.svg" alt="" class="frame-ornament is-bottom">
           </article>
-
-          <div class="action-row poster-actions no-print">
-            <button id="printStandBtn" type="button" class="btn btn-primary grow">طباعة</button>
-            <a id="downloadStandQrBtn" href="#" download="afiyetuz-stand-qr.png" class="btn btn-secondary">تحميل الكود</a>
+          <div class="action-pair no-print">
+            <button id="printStandBtn" type="button" class="btn btn-primary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg><span>طباعة</span></button>
+            <a id="downloadStandQrBtn" href="#" download="afiyetuz-stand-qr.png" class="btn btn-secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span>تحميل الكود</span></a>
           </div>
+          <a id="tryScanLink" href="/scan" target="_blank" rel="noopener" class="btn btn-quiet btn-block no-print">تجربة المسح كعميل</a>
         </div>
 
         <!-- Wallet Status -->
@@ -260,10 +232,10 @@
         <!-- Settings & Logout -->
         <div class="panel no-print">
           <h2 class="panel-title">حسابك</h2>
-          <p id="cashierSessionSummary" class="panel-sub" style="margin-bottom:14px;"></p>
-          <div class="action-row">
-            <a id="settingsAdminLink" href="/admin" class="btn btn-secondary grow hidden">لوحة الإدارة</a>
-            <button id="logoutBtn" type="button" class="btn btn-danger-ghost grow">تسجيل الخروج</button>
+          <p id="cashierSessionSummary" class="panel-sub"></p>
+          <div class="action-pair account-actions">
+            <button id="logoutBtn" type="button" class="btn btn-secondary btn-danger-ghost">تسجيل الخروج</button>
+            <a id="settingsAdminLink" href="/admin" class="btn btn-secondary hidden">لوحة الإدارة</a>
           </div>
         </div>
       </section>
@@ -271,7 +243,7 @@
 
     <!-- Bottom Mobile Navigation -->
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-      <div class="bottom-nav-inner">
+      <div class="bottom-nav-inner glass-tabs">
         <button type="button" class="nav-btn is-active" data-view="issue">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3h-1"/><path d="M14 20h6"/></svg>
           <span>الاستاند</span>
@@ -297,7 +269,7 @@
     <div class="modal-sheet">
       <div class="modal-head">
         <h2 id="modalTitle" class="panel-title">تعديل العميل</h2>
-        <button type="button" class="btn btn-quiet btn-sm" id="closeModalBtn">إغلاق</button>
+        <button type="button" class="icon-btn" id="closeModalBtn" aria-label="إغلاق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <form id="customerModalForm" class="form-stack">
         <input type="hidden" id="editId">
@@ -313,7 +285,7 @@
           <label for="editStamps" class="field-label">الأختام الحالية</label>
           <input id="editStamps" type="number" min="0" max="12" class="input" value="1">
         </div>
-        <button type="submit" class="btn btn-primary btn-block">حفظ</button>
+        <button type="submit" class="btn btn-primary btn-block btn-xl">حفظ</button>
       </form>
     </div>
   </div>
