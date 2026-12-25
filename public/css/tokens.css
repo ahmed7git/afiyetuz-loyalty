@@ -104,6 +104,10 @@
   --page-glow: linear-gradient(180deg, #FCE3D7 0, #FEF4EE 190px, rgba(255, 255, 255, 0) 400px);
   --shadow-card: 0 1px 2px rgba(120, 52, 24, 0.05), 0 14px 34px rgba(120, 52, 24, 0.09);
   --shadow-btn: 0 8px 18px rgba(200, 72, 31, 0.26);
+  /* Tints behind the 3D scenes */
+  --tint-coral: #FFCDC0;
+  --tint-apricot: #FFD9AE;
+  --tint-gold: #FFE1A0;
   --bar-top: max(10px, env(safe-area-inset-top));
   --bar-end: calc(var(--bar-top) + 60px);   /* where the floating top bar ends */
   --tabbar-bottom: max(12px, env(safe-area-inset-bottom));
@@ -174,12 +178,12 @@ button, a, label, select { -webkit-tap-highlight-color: transparent; touch-actio
  * The card is 910 units wide and --u is one unit. Use it once per screen, for the thing that matters. */
 .frame { container-type: inline-size; width: 100%; max-width: 420px; margin-inline: auto; }
 .frame > * { --u: calc(100cqw / 910); }
-.frame-ornament { position: relative; z-index: 1; width: calc(846 * var(--u)); height: auto; margin: 0 auto calc(-34.06 * var(--u)); pointer-events: none; }
-.frame-ornament.is-bottom { margin: calc(-34.06 * var(--u)) auto 0; }
+.frame-ornament { position: relative; z-index: 1; width: calc(846 * var(--u)); height: auto; margin: 0 auto calc(-32.06 * var(--u)); pointer-events: none; }
+.frame-ornament.is-bottom { margin: calc(-32.06 * var(--u)) auto 0; }
 .frame-body {
   position: relative;
   padding: calc(56 * var(--u)) 18px 20px;
-  border: calc(10.24 * var(--u)) solid var(--line);
+  border: calc(6.23 * var(--u)) solid var(--line);
   border-radius: calc(32 * var(--u));
   background: var(--bg-surface);
   box-shadow: var(--shadow-card);
@@ -212,9 +216,14 @@ button, a, label, select { -webkit-tap-highlight-color: transparent; touch-actio
 .mini-dot.is-filled { background: var(--line); }
 
 /* Key figures under the frame */
-.stats-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 0; }
-.stat-tile { display: grid; justify-items: center; padding: 0 6px; text-align: center; }
-.stat-tile + .stat-tile { border-inline-start: 1.5px solid var(--rule); }
+/* A 3D scene stands on each tile and rises past its top edge */
+.stats-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 34px; }
+.stat-tile { position: relative; display: grid; justify-items: center; align-content: start; min-height: 112px; padding: 46px 6px 12px; border: 1px solid var(--glass-edge); border-radius: 22px; background: linear-gradient(180deg, var(--stat-tint), var(--bg-surface) 72%) border-box; box-shadow: var(--shadow-card); text-align: center; }
+.stat-tile:nth-child(1) { --stat-tint: var(--tint-coral); }
+.stat-tile:nth-child(2) { --stat-tint: var(--tint-apricot); }
+.stat-tile:nth-child(3) { --stat-tint: var(--tint-gold); }
+.stat-tile img { position: absolute; bottom: calc(100% - 42px); left: 50%; width: 92px; height: 72px; object-fit: contain; object-position: bottom; transform: translateX(-50%); filter: drop-shadow(0 8px 7px rgba(90, 28, 10, 0.3)); pointer-events: none; }
+.stat-tile img[src*="stamp-dish"] { bottom: calc(100% - 66px); width: 118px; height: 118px; } /* this picture has wide empty margins */
 .stat-value { font-size: 1.7rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: 0.88rem; color: var(--ink-muted); }
 
@@ -477,6 +486,9 @@ button, a, label, select { -webkit-tap-highlight-color: transparent; touch-actio
     --page-glow: linear-gradient(180deg, #3A2016 0, #241812 190px, rgba(24, 18, 16, 0) 400px);
     --shadow-card: 0 14px 34px rgba(0, 0, 0, 0.34);
     --shadow-btn: 0 8px 18px rgba(0, 0, 0, 0.36);
+    --tint-coral: #6E2A1D;
+    --tint-apricot: #74391A;
+    --tint-gold: #7A4E1C;
     --glass: rgba(40, 30, 26, 0.76);
     --glass-solid: #2E231F;
     --glass-edge: rgba(255, 255, 255, 0.12);

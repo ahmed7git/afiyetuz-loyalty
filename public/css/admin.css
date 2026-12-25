@@ -95,7 +95,7 @@
 
 /* Branches */
 .branches-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
-.branch-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 4px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--shadow-card); }
+.branch-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 2.5px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--shadow-card); }
 .branch-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .branch-name { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.4; }
 .branch-meta { font-size: 0.92rem; color: var(--ink-muted); }

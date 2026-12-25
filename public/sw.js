@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v20';
+const CACHE_NAME = 'afiyetuz-loyalty-v21';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
@@ -29,7 +29,7 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: 'reload' })))).catch(() => {})
   );
   self.skipWaiting();
 });

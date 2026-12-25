@@ -27,7 +27,7 @@ body.cashier-page:has(#appRoot.hidden) { padding-bottom: 0; }
 
 /* Ticket: a customer in front of you, on a piece of their own card */
 .pending-list { display: grid; gap: 14px; }
-.ticket { padding: 16px 18px 18px; border: 4px solid var(--line); border-radius: 16px; background: var(--bg-surface); box-shadow: var(--shadow-card); outline: none; }
+.ticket { padding: 16px 18px 18px; border: 2.5px solid var(--line); border-radius: 16px; background: var(--bg-surface); box-shadow: var(--shadow-card); outline: none; }
 .ticket.is-waiting { animation: arrive 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes arrive { from { transform: scale(0.96); opacity: 0; } }
 .ticket-eyebrow { margin: 0 0 2px; font-size: 0.92rem; font-weight: 600; color: var(--brand-ink); }
@@ -63,10 +63,11 @@ body.cashier-page:has(#appRoot.hidden) { padding-bottom: 0; }
 /* Today */
 
 /* Camera */
-.camera-box { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-height: 52dvh; border-radius: var(--radius-lg); background: var(--brand-tint); overflow: hidden; }
+.camera-box { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-height: 52dvh; border-radius: 28px; background: linear-gradient(180deg, var(--tint-coral), var(--brand-tint) 78%); overflow: hidden; }
 .camera-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .camera-reticle { position: absolute; width: min(62%, 250px); aspect-ratio: 1; color: #FFFFFF; filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.45)); pointer-events: none; }
 .camera-placeholder { display: grid; justify-items: center; gap: 18px; max-width: 26ch; color: var(--line); text-align: center; }
+.camera-placeholder img { width: auto; height: min(26dvh, 210px); filter: drop-shadow(0 16px 14px rgba(90, 28, 10, 0.28)); }
 .camera-placeholder span { color: var(--ink-secondary); text-wrap: balance; }
 .manual-form { display: grid; gap: 6px; }
 

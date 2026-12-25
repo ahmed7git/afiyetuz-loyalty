@@ -371,7 +371,7 @@
     };
 
     // Ornaments and frame
-    const EDGE = 10.24;
+    const EDGE = 6.23;
     const frameTop = 348;
     const frameH = 1304 + grow;
     ctx.strokeStyle = INK;
@@ -381,8 +381,8 @@
     ctx.fill();
     ctx.stroke();
 
-    if (ornamentTop) ctx.drawImage(ornamentTop, MID - 422.5, frameTop + 34.06 - 350, 846, 350);
-    if (ornamentBottom) ctx.drawImage(ornamentBottom, MID - 422.5, frameTop + frameH - 34.06, 846, 350);
+    if (ornamentTop) ctx.drawImage(ornamentTop, MID - 422.5, frameTop + 32.06 - 350, 846, 350);
+    if (ornamentBottom) ctx.drawImage(ornamentBottom, MID - 422.5, frameTop + frameH - 32.06, 846, 350);
 
     // Brand
     if (wordmark) ctx.drawImage(wordmark, 546, 396, 232, 142.6);

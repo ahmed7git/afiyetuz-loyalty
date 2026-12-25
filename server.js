@@ -573,6 +573,7 @@ const MIME_TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
@@ -644,7 +645,7 @@ function serveFile(res, filePath) {
   }
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheHeader = (ext === '.png' || ext === '.svg' || ext === '.woff2') ? 'public, max-age=86400' : 'no-cache';
+  const cacheHeader = (ext === '.png' || ext === '.webp' || ext === '.svg' || ext === '.woff2') ? 'public, max-age=86400' : 'no-cache';
 
   if (BASE_PATH && ['.html', '.css', '.js', '.webmanifest'].includes(ext) && path.basename(filePath) !== 'jsQR.js') {
     const raw = fs.readFileSync(filePath, 'utf8');
