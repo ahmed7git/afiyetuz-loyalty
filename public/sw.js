@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v25';
+const CACHE_NAME = 'afiyetuz-loyalty-v26';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
@@ -17,6 +17,7 @@ const PRECACHE_URLS = [
   '/assets/card-ornament-bottom-dark.svg',
   '/assets/wordmark.svg',
   '/assets/icon-192.png',
+  '/assets/badge-96.png',
   '/assets/apple-touch-icon.png',
   '/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2',
   '/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2',
@@ -50,6 +51,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(message.title || 'عافيتوز', {
     body: message.body || 'افتح بطاقتك لترى آخر تحديث.',
     icon: '/assets/icon-192.png',
+    badge: '/assets/badge-96.png',
+    vibrate: [180, 90, 180],
+    tag: message.id || undefined,
     lang: 'ar',
     dir: 'rtl',
     data: { url: message.url || '/card' },

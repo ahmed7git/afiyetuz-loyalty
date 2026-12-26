@@ -19,7 +19,9 @@
     try { localStorage.setItem(INSTALL_SEEN, '1'); } catch {}
     document.body.classList.remove('has-docked-action');
     document.getElementById('installHomeBtn').classList.add('hidden');
-    showBanner('تمت إضافة بطاقتك إلى الشاشة الرئيسية.', 'success');
+    const askNotify = document.getElementById('notifyBtn').dataset.state === 'off';
+    showBanner(askNotify ? 'أضفنا بطاقتك إلى الشاشة. بقي أن تفعّل الإشعارات.' : 'تمت إضافة بطاقتك إلى الشاشة الرئيسية.', 'success');
+    if (askNotify) document.getElementById('notifyCard').scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
   // Register Offline Service Worker when served over HTTPS or localhost
@@ -174,6 +176,8 @@
     if (payload.googleWalletReady && payload.googleWalletUrl && (plat === 'android' || plat === 'other')) {
       googleBtn.href = payload.googleWalletUrl;
       googleBtn.classList.remove('hidden');
+      // The home-screen card needs no app; the wallet is an extra for phones that have it
+      document.getElementById('googleWalletLabel').textContent = plat === 'android' ? 'أو أضفها إلى Google Wallet' : 'إضافة إلى Google Wallet';
     }
 
     // Right after a stamp, keep the main way to save this card in reach while the card is on screen.
@@ -321,6 +325,7 @@
     const btn = e.currentTarget;
     const turnOff = btn.dataset.state === 'on';
     btn.disabled = true;
+    btn.textContent = 'لحظة…';
     try {
       if (turnOff) {
         const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -612,9 +617,11 @@
           'افتح البطاقة من الأيقونة الجديدة واضغط <strong>«تفعيل»</strong> لتصلك الإشعارات.',
         ]
       : [
-          'اضغط على زر <strong>القائمة (⋮)</strong> في أعلى متصفح Chrome.',
-          'اختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong>.',
+          ...(/SamsungBrowser/i.test(navigator.userAgent)
+            ? ['اضغط على زر <strong>القائمة (☰)</strong> في أسفل متصفح سامسونج.', 'اختر <strong>«إضافة الصفحة إلى»</strong> ثم <strong>«الشاشة الرئيسية»</strong>.']
+            : ['اضغط على زر <strong>القائمة (⋮)</strong> في أعلى متصفح Chrome.', 'اختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong>.']),
           'اضغط <strong>«إضافة»</strong> — ستظهر بطاقة مطعم عافيتوز كأيقونة مباشرة على شاشة جوالك!',
+          'اضغط <strong>«تفعيل»</strong> تحت بطاقتك لتصلك الإشعارات.',
         ];
 
     list.innerHTML = steps
