@@ -115,6 +115,8 @@
 .settings-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
 .settings-2col .panel-head { margin-bottom: 12px; }
 .system-status { margin-top: 24px; padding-top: 18px; border-top: 1.5px solid var(--rule); }
+.offer-form { display: grid; gap: 12px; margin-top: 12px; }
+.offer-form textarea.input { min-height: 92px; padding-block: 11px; line-height: 1.6; resize: vertical; }
 .health-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .poster-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .modal-card { max-width: 560px; }

@@ -6,6 +6,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const webPush = require('./lib/web-push');
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -36,6 +37,7 @@ const googleWallet = require('./lib/google-wallet');
 const backup = require('./lib/backup');
 const {
   createDb, getTodayKey, verifyPin, validateNewPin, isCommonPin, usesLegacyHash, hasCommonLegacyPin, cardRef, parseCardRef,
+  DATA_DIR,
   BACKUPS_DIR,
 } = require('./lib/db');
 
@@ -282,7 +284,7 @@ function publicCustomer(c) {
 }
 
 function publicSettings(s) {
-  const { nextCardNumber, legacyCardCutoff, publicUrlOverride, ...rest } = s;
+  const { nextCardNumber, legacyCardCutoff, publicUrlOverride, eightStampsApplied, reminderDays, ...rest } = s;
   return rest;
 }
 
@@ -415,7 +417,99 @@ async function applyEightStamps() {
   syncAllBranchLocationsToWallets(updated, getPublicBaseUrl(null, updated)); // in the background
 }
 
+// The words of the message that follows a stamp, the same in every wallet
+function stampMessage(customer, settings, unlockedReward, branchName = '') {
+  const required = Math.max(1, Number(settings.stampsRequired) || 8);
+  const left = required - customer.stamps;
+  if (unlockedReward) {
+    return [`مبروك! ${settings.rewardTitle} جاهزة`, `اكتملت أختامك (${required}/${required}). اعرض بطاقتك للكاشير واستلم وجبتك.`];
+  }
+  if (left === 1) return ['باقي ختم واحد على وجبتك المجانية', `رصيدك ${customer.stamps} من ${required}. نراك في زيارتك القادمة.`];
+  return [`تم تسجيل ختمك في ${settings.restaurantName}`, `رصيدك الآن ${customer.stamps} من ${required}${branchName ? ` (${branchName})` : ''}. بالعافية!`];
+}
+
+// Sends to phones that turned notifications on from the card page. Returns how many were reached.
+async function pushToPhones(customer, publicBaseUrl, title, body) {
+  const phones = await db.listWebPush(customer.id);
+  const contact = publicBaseUrl.startsWith('https://') ? new URL(publicBaseUrl).origin : 'mailto:admin@localhost';
+  const message = { title, body, url: `${BASE_PATH}/card?id=${encodeURIComponent(cardRef(customer))}` };
+  const results = await Promise.all(phones.map(async (phone) => {
+    const result = await webPush.send(phone, message, contact);
+    if (result === 'gone') await db.removeWebPush(phone.endpoint);
+    return result;
+  }));
+  return results.filter((r) => r === 'sent').length;
+}
+
+// An offer or a reminder: the card is not changed. Google Wallet covers Android, the home-screen card covers iPhone.
+async function sendMessageToCustomer(customer, settings, publicBaseUrl, branches, title, body) {
+  const byPhone = await pushToPhones(customer, publicBaseUrl, title, body);
+  if (byPhone > 0) return true;
+  if (!customer.googleWalletAdded || !googleWallet.getStatus().ready || !publicBaseUrl.startsWith('https://')) return false;
+  return Boolean((await googleWallet.syncPass({ customer, settings, publicBaseUrl, branches, notifyHeader: title, notifyBody: body })).synced);
+}
+
+async function listReachable() {
+  const withPhone = new Set((await db.listWebPush()).map((d) => d.customerId));
+  const google = googleWallet.getStatus().ready;
+  return (await db.listCustomers({ limit: 1000000 })).filter((c) => withPhone.has(c.id) || (google && c.googleWalletAdded));
+}
+
+let messagesRunning = false;
+async function sendToMany(customers, settings, publicBaseUrl, write) {
+  const branches = await db.listBranches({ activeOnly: true });
+  let reached = 0;
+  for (let i = 0; i < customers.length; i += 10) {
+    const results = await Promise.all(customers.slice(i, i + 10).map(async ({ id }) => {
+      try {
+        const customer = await db.getCustomer(id); // current stamps, not the listed snapshot
+        if (!customer) return false;
+        const [title, body] = write(customer);
+        return await sendMessageToCustomer(customer, settings, publicBaseUrl, branches, title, body);
+      } catch (err) {
+        console.error('[Messages]', err.message);
+        return false;
+      }
+    }));
+    reached += results.filter(Boolean).length;
+  }
+  return reached;
+}
+
+// One reminder per absence, in the afternoon or evening. Customers gone for much longer are left alone, so turning
+// this on does not message everyone who ever came.
+let lastSecureBaseUrl = '';
+async function remindAbsentCustomers(now = Date.now()) {
+  const settings = await db.getSettings();
+  const days = Number(settings.reminderDays) || 0;
+  const configured = getPublicBaseUrl(null, settings);
+  const publicBaseUrl = configured.startsWith('https://') ? configured : lastSecureBaseUrl;
+  const hour = new Date(now + Number(settings.timezoneOffsetHours || 0) * 3600000).getUTCHours();
+  if (days <= 0 || !publicBaseUrl || hour < 13 || hour >= 20 || messagesRunning) return 0;
+  messagesRunning = true;
+  try {
+    const sent = await db.listReminders();
+    const due = (await listReachable()).filter((c) => {
+      const last = Date.parse(c.lastVisitAt || '');
+      const absent = (now - last) / 86400000;
+      return absent >= days && absent < days + 14 && !((sent.get(c.id) || 0) > last) && (c.stamps > 0 || c.bankedRewards > 0);
+    });
+    for (const c of due) await db.markReminded(c.id); // first, so a restart never sends twice
+    const required = Math.max(1, Number(settings.stampsRequired) || 8);
+    const reached = await sendToMany(due, settings, publicBaseUrl, (c) => (
+      c.bankedRewards > 0 || c.stamps >= required
+        ? ['وجبتك المجانية بانتظارك', `مرّ على أي فرع من فروع ${settings.restaurantName} واستلمها.`]
+        : [`اشتقنا لك في ${settings.restaurantName}`, `بطاقتك فيها ${c.stamps} من ${required}. أكملها واحصل على وجبتك المجانية.`]
+    ));
+    if (due.length) console.log(`[Reminders] ${reached} of ${due.length} reached`);
+    return reached;
+  } finally {
+    messagesRunning = false;
+  }
+}
+
 async function notifyWalletsInBackground(customer, settings, publicBaseUrl, notifyHeader, notifyBody) {
+  if (notifyHeader && notifyBody) pushToPhones(customer, publicBaseUrl, notifyHeader, notifyBody).catch((e) => console.error('[Web Push]', e.message));
   try {
     const branches = await db.listBranches({ activeOnly: true });
     const pushTokens = await db.getPushTokensForSerial(customer.id);
@@ -558,12 +652,7 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
     details: { isNewCustomer, unlockedReward: outcome.unlockedReward, deviceHint: plat.label },
   });
 
-  const msgHeader = outcome.unlockedReward
-    ? `مبروك! ${settings.rewardTitle} جاهزة`
-    : `تم تسجيل ختمك في ${settings.restaurantName}`;
-  const msgBody = outcome.unlockedReward
-    ? `اكتملت أختامك (${reqStamps}/${reqStamps}). اعرض بطاقتك للكاشير لصرف وجبتك المجانية!`
-    : `رصيد أختامك الآن ${customer.stamps} من ${reqStamps} (${resolvedBranchName}). بالعافية!`;
+  const [msgHeader, msgBody] = stampMessage(customer, settings, outcome.unlockedReward, branch ? branch.name : (actor && actor.branchName) || '');
   notifyWalletsInBackground(customer, settings, publicBaseUrl, msgHeader, msgBody);
 
   await broadcastCustomer('token_claimed', {
@@ -721,6 +810,7 @@ const server = http.createServer(async (req, res) => {
     const settings = await db.getSettings();
     const publicBaseUrl = getPublicBaseUrl(req, settings);
     const isHttps = publicBaseUrl.startsWith('https://');
+    if (isHttps) lastSecureBaseUrl = publicBaseUrl;
     const todayKey = getTodayKey(settings.timezoneOffsetHours);
 
     // ---- Health Check ----
@@ -1071,7 +1161,28 @@ const server = http.createServer(async (req, res) => {
         googleWalletUrl: googleStatus.ready ? `${BASE_PATH}/api/wallet/google/${encodeURIComponent(cardRef(customer))}` : '',
         qrSvg: qr.svg,
         qrDataUrl: qr.dataUrl,
+        pushKey: webPush.getPublicKey(),
       });
+    }
+
+    // ---- Notifications for the home-screen card. The card's own key proves whose phone this is ----
+    if (method === 'POST' && (pathname === '/api/push/subscribe' || pathname === '/api/push/unsubscribe')) {
+      const body = await readJsonBody(req);
+      const { customer, verified } = await resolveCard(String(body.card || ''), settings);
+      if (!verified) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة' });
+      if (pathname === '/api/push/unsubscribe') {
+        const mine = (await db.listWebPush(customer.id)).find((d) => d.endpoint === body.endpoint);
+        if (mine) await db.removeWebPush(mine.endpoint);
+        return sendJson(res, 200, { ok: true });
+      }
+      const phone = webPush.parseSubscription(body.subscription);
+      if (!phone) return sendJson(res, 400, { ok: false, message: 'تعذّر تفعيل الإشعارات على هذا الجوال' });
+      const { isNew } = await db.saveWebPush({ customerId: customer.id, ...phone });
+      if (isNew) {
+        pushToPhones(customer, publicBaseUrl, 'تم تفعيل الإشعارات', 'سنخبرك هنا بكل ختم، وعندما تجهز وجبتك المجانية.')
+          .catch((e) => console.error('[Web Push]', e.message));
+      }
+      return sendJson(res, 200, { ok: true });
     }
 
     // -----------------------------------------------------------------------
@@ -1349,8 +1460,7 @@ const server = http.createServer(async (req, res) => {
             saved,
             settings,
             publicBaseUrl,
-            delta === 1 ? `تم تحديث رصيدك في ${settings.restaurantName}` : null,
-            delta === 1 ? `رصيد أختامك الآن ${saved.stamps} من ${settings.stampsRequired}` : null
+            ...(delta === 1 ? stampMessage(saved, settings, outcome.unlockedReward, user.branchName) : [])
           );
           await broadcastCustomer('customer_updated', { customer: sanitizeCustomer(saved) }, id, settings);
           return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(saved), ...outcome, stats: await statsFor(scopeOf(user), settings) });
@@ -1445,6 +1555,7 @@ const server = http.createServer(async (req, res) => {
           if (typeof body.rewardNote === 'string') patch.rewardNote = body.rewardNote.trim();
           if (body.standMode === 'secure' || body.standMode === 'auto') patch.standMode = body.standMode;
           if (typeof body.oncePerDay === 'boolean') patch.oncePerDay = body.oncePerDay;
+          if (body.reminderDays !== undefined) patch.reminderDays = Math.max(0, Math.min(180, Math.floor(Number(body.reminderDays) || 0)));
           if (body.standArmSeconds !== undefined) patch.standArmSeconds = Math.max(20, Math.min(300, Math.floor(Number(body.standArmSeconds) || 90)));
           const oldRequired = Math.max(1, Number(settings.stampsRequired) || 8);
           const ruleChanged = (patch.stampsRequired !== undefined && patch.stampsRequired !== oldRequired)
@@ -1466,6 +1577,34 @@ const server = http.createServer(async (req, res) => {
 
         if (!isAdmin && !isManager) {
           return sendJson(res, 403, { ok: false, message: 'هذه اللوحة مخصصة للإدارة ومديري الفروع فقط' });
+        }
+
+        // An offer to every customer who can be notified (admin only)
+        if (pathname === '/api/admin/messages' && (method === 'GET' || method === 'POST')) {
+          if (!isAdmin) return sendJson(res, 403, { ok: false, message: 'إرسال العروض متاح للأدمن فقط' });
+          const targets = await listReachable();
+          if (method === 'GET') return sendJson(res, 200, { ok: true, reachable: targets.length });
+          const body = await readJsonBody(req);
+          const title = String(body.title || '').trim();
+          const text = String(body.body || '').trim();
+          if (!title || !text || title.length > 60 || text.length > 160) {
+            return sendJson(res, 400, { ok: false, message: 'اكتب عنواناً (حتى 60 حرفاً) ونصاً (حتى 160 حرفاً)' });
+          }
+          if (!targets.length) return sendJson(res, 400, { ok: false, message: 'لا يوجد عملاء فعّلوا الإشعارات بعد' });
+          if (messagesRunning) return sendJson(res, 409, { ok: false, message: 'يجري إرسال رسالة أخرى الآن. انتظر دقيقة ثم حاول' });
+          messagesRunning = true;
+          await db.addAuditLog({
+            action: 'send_offer',
+            actorUserId: user.id,
+            actorName: user.fullName,
+            branchName: 'الإدارة العامة',
+            details: { title, body: text, customers: targets.length },
+          }).catch((e) => console.error('[Audit]', e.message));
+          sendToMany(targets, settings, publicBaseUrl, () => [title, text])
+            .then((reached) => console.log(`[Offer] ${reached} of ${targets.length} reached`))
+            .catch((e) => console.error('[Offer]', e.message))
+            .finally(() => { messagesRunning = false; });
+          return sendJson(res, 200, { ok: true, customers: targets.length });
         }
 
         // Admin Overview Bundle
@@ -1652,11 +1791,20 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/claim') {
       return serveFile(res, path.join(PUBLIC_DIR, 'claim.html'));
     }
+    if (method === 'GET' && pathname === '/card.webmanifest') {
+      const manifest = JSON.parse(rewriteTextForBasePath(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'), '.webmanifest'));
+      const ref = parseCardRef(parsedUrl.searchParams.get('id') || '');
+      if (ref && ref.key) manifest.start_url = `${BASE_PATH}/card?id=${encodeURIComponent(`${ref.id}-${ref.key}`)}`;
+      res.writeHead(200, { 'Content-Type': MIME_TYPES['.webmanifest'], 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(manifest));
+    }
     if (method === 'GET' && pathname === '/card') {
       if (detectPlatform(req.headers['user-agent'] || '').platform === 'ios') {
-        // An iPhone home-screen icon has its own empty storage and opens the manifest's start_url, which
-        // carries no card. Without a manifest iOS saves the current address, which does.
-        const html = fs.readFileSync(path.join(PUBLIC_DIR, 'card.html'), 'utf8').replace(/\s*<link rel="manifest"[^>]*>/, '');
+        // An iPhone home-screen icon has its own empty storage and opens the manifest's start_url, so each card
+        // gets a manifest that opens that card. Apple allows notifications only for icons made with a manifest.
+        const ref = parseCardRef(parsedUrl.searchParams.get('id') || '');
+        const link = ref && ref.key ? `<link rel="manifest" href="/card.webmanifest?id=${encodeURIComponent(`${ref.id}-${ref.key}`)}">` : '';
+        const html = fs.readFileSync(path.join(PUBLIC_DIR, 'card.html'), 'utf8').replace(/<link rel="manifest"[^>]*>/, link);
         res.writeHead(200, { 'Content-Type': MIME_TYPES['.html'], 'Cache-Control': 'no-cache', Vary: 'User-Agent' });
         return res.end(rewriteTextForBasePath(html, '.html'));
       }
@@ -1691,7 +1839,9 @@ async function revokeCommonPinSessions() {
 db.init()
   .then(revokeCommonPinSessions)
   .then(applyEightStamps)
+  .then(() => webPush.init(DATA_DIR))
   .then(() => {
+    setInterval(() => remindAbsentCustomers().catch((e) => console.error('[Reminders]', e.message)), 30 * 60000).unref();
     backup.scheduleDailyBackups(db, BACKUPS_DIR, async () => getTodayKey((await db.getSettings()).timezoneOffsetHours));
     server.listen(PORT, HOST, () => {
       const apple = appleWallet.getStatus();

@@ -50,6 +50,7 @@
     delete_staff: 'حذف كاشير',
     update_settings: 'تحديث الإعدادات',
     download_backup: 'تنزيل نسخة احتياطية',
+    send_offer: 'إرسال عرض للعملاء',
     login: 'تسجيل دخول',
   };
 
@@ -360,6 +361,7 @@
     document.getElementById('sStandMode').value = s.standMode || 'secure';
     document.getElementById('sArmSec').value = s.standArmSeconds || 90;
     document.getElementById('sOncePerDay').checked = s.oncePerDay !== false;
+    document.getElementById('sReminderDays').value = s.reminderDays ?? 30;
 
     document.getElementById('posterName').textContent = `بطاقة ولاء مطعم ${s.restaurantName || 'عافيتوز'}`;
     document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 8} أختام\n${s.rewardTitle || 'الوجبة التاسعة مجاناً'}`;
@@ -374,6 +376,8 @@
     if (standBranch.selectedIndex < 0) standBranch.value = '';
     loadStandCode();
 
+    document.getElementById('offerSection').classList.toggle('hidden', !isAdmin);
+    if (isAdmin) loadOfferReach();
     document.getElementById('backupSection').classList.toggle('hidden', !isAdmin);
     document.getElementById('backupLast').textContent = state.backup
       ? `آخر نسخة تلقائية: ${formatTime(state.backup.createdAt)}. تُحفظ نسخة كل يوم، ويبقى آخر 14 يوماً.`
@@ -386,6 +390,32 @@
     document.getElementById('auditActorFilter').innerHTML =
       '<option value="">كل الكاشيرات</option>' + state.staff.map((u) => `<option value="${u.id}">${esc(u.fullName)} (@${esc(u.username)})</option>`).join('');
   }
+
+  let reachable = 0;
+  async function loadOfferReach() {
+    try {
+      reachable = (await api('/api/admin/messages')).reachable;
+    } catch { return; }
+    document.getElementById('offerReach').textContent = reachable
+      ? `تصل إلى من فعّل الإشعارات أو أضاف البطاقة إلى Google Wallet. عددهم الآن: ${reachable}.`
+      : 'لا يوجد عملاء فعّلوا الإشعارات أو أضافوا البطاقة إلى Google Wallet بعد.';
+    document.getElementById('offerBtn').disabled = !reachable;
+  }
+
+  document.getElementById('offerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('offerTitle').value.trim();
+    const body = document.getElementById('offerBody').value.trim();
+    if (!window.confirm(`إرسال هذه الرسالة إلى ${reachable} من العملاء؟ لا يمكن التراجع بعد الإرسال.\n\n${title}\n${body}`)) return;
+    const btn = document.getElementById('offerBtn');
+    btn.disabled = true;
+    try {
+      const res = await api('/api/admin/messages', { method: 'POST', body: JSON.stringify({ title, body }) });
+      e.target.reset();
+      showToast(`بدأ إرسال العرض إلى ${res.customers} من العملاء`);
+    } catch (err) { showToast(err.message); }
+    btn.disabled = false;
+  });
 
   // Each branch has its own printed code, so a scan can only use that branch's stand.
   async function loadStandCode() {
@@ -690,6 +720,7 @@
           standMode: document.getElementById('sStandMode').value,
           standArmSeconds: Number(document.getElementById('sArmSec').value),
           oncePerDay: document.getElementById('sOncePerDay').checked,
+          reminderDays: Number(document.getElementById('sReminderDays').value),
         }),
       });
       await loadOverview();

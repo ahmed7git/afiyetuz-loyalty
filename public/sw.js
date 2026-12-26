@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v23';
+const CACHE_NAME = 'afiyetuz-loyalty-v24';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
@@ -41,6 +41,31 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+// iPhone withdraws the permission if a message arrives and nothing is shown, so something always is
+self.addEventListener('push', (event) => {
+  let message = {};
+  try { message = event.data.json(); } catch {}
+  event.waitUntil(self.registration.showNotification(message.title || 'عافيتوز', {
+    body: message.body || 'افتح بطاقتك لترى آخر تحديث.',
+    icon: '/assets/icon-192.png',
+    lang: 'ar',
+    dir: 'rtl',
+    data: { url: message.url || '/card' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data.url, self.location.origin).href;
+  event.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .find((c) => new URL(c.url).pathname === new URL(url).pathname);
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    return open.navigate(url).catch(() => {});
+  })());
 });
 
 self.addEventListener('fetch', (event) => {

@@ -4,6 +4,7 @@
   const STORAGE_ID = 'afiyetuz_card_id';
   const STORAGE_SNAP = 'afiyetuz_card_snapshot';
   const INSTALL_SEEN = 'afiyetuz_install_seen';
+  const NOTIFY_OFF = 'afiyetuz_notify_off';
   const params = new URLSearchParams(window.location.search);
 
   let cardData = null;
@@ -198,6 +199,16 @@
       installLabel.textContent = 'أضف بطاقتك إلى الشاشة الرئيسية';
     }
 
+    // The icon must open this card: its storage is separate from Safari's
+    if (plat === 'ios') {
+      const link = document.querySelector('link[rel="manifest"]') || document.createElement('link');
+      link.rel = 'manifest';
+      link.href = `/card.webmanifest?id=${encodeURIComponent(customer.cardRef)}`;
+      document.head.appendChild(link);
+    }
+    // On Android the messages arrive through Google Wallet
+    if (!isOfflineFallback && payload.pushKey && !(plat === 'android' && payload.googleWalletReady)) setUpNotifications(plat, isStandalone);
+
     waBtn.href = buildWhatsAppSelfUrl(customer, settings);
 
     document.getElementById('dailyScannedBadge').classList.toggle('hidden', !payload.scannedToday);
@@ -252,6 +263,83 @@
       } catch {}
     }
   }
+
+  // -------------------------------------------------------------------------
+  // Notifications
+  // -------------------------------------------------------------------------
+  function showNotifyState(state) {
+    const states = {
+      off: ['فعّل إشعارات بطاقتك', 'نخبرك بكل ختم، وعندما تجهز وجبتك المجانية.', 'تفعيل'],
+      on: ['الإشعارات مفعّلة', 'سنخبرك بكل ختم، وعندما تجهز وجبتك المجانية.', 'إيقاف'],
+      blocked: ['الإشعارات موقوفة على هذا الجوال', 'افتح إعدادات الجوال، ثم الإشعارات، ثم عافيتوز، واسمح بها.', ''],
+      reinstall: ['أعد إضافة البطاقة لتصلك الإشعارات', 'افتح رابط بطاقتك في Safari وأضفها إلى الشاشة من جديد، ثم احذف الأيقونة القديمة. يلزم iOS 16.4 أو أحدث.', ''],
+    };
+    const [title, text, action] = states[state];
+    const btn = document.getElementById('notifyBtn');
+    document.getElementById('notifyTitle').textContent = title;
+    document.getElementById('notifyText').textContent = text;
+    btn.textContent = action;
+    btn.dataset.state = state;
+    btn.disabled = false;
+    btn.className = `btn ${state === 'on' ? 'btn-quiet' : 'btn-primary'}${action ? '' : ' hidden'}`;
+    document.getElementById('notifyCard').classList.remove('hidden');
+  }
+
+  const sendPushState = (action, body) => fetch(`/api/push/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ card: cardData.customer.cardRef, ...body }),
+  }).then((r) => { if (!r.ok) throw new Error('push'); });
+
+  async function subscribePhone() {
+    const reg = await navigator.serviceWorker.ready;
+    const key = cardData.pushKey;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      const used = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (used !== key) { await sub.unsubscribe(); sub = null; }
+    }
+    if (!sub) {
+      const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/'));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+    }
+    await sendPushState('subscribe', { subscription: sub.toJSON() });
+  }
+
+  async function setUpNotifications(plat, isStandalone) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (plat === 'ios' && isStandalone) showNotifyState('reinstall');
+      return;
+    }
+    if (Notification.permission === 'denied') { showNotifyState('blocked'); return; }
+    if (Notification.permission !== 'granted' || localStorage.getItem(NOTIFY_OFF)) { showNotifyState('off'); return; }
+    showNotifyState('on');
+    // Tells the server again on every visit, so a restored server or a renewed address heals itself
+    subscribePhone().catch(() => {});
+  }
+
+  document.getElementById('notifyBtn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const turnOff = btn.dataset.state === 'on';
+    btn.disabled = true;
+    try {
+      if (turnOff) {
+        const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+        if (sub) await sendPushState('unsubscribe', { endpoint: sub.endpoint });
+        localStorage.setItem(NOTIFY_OFF, '1');
+        showNotifyState('off');
+        return;
+      }
+      const answer = await Notification.requestPermission(); // must come first: iPhone asks only right after a tap
+      if (answer !== 'granted') { showNotifyState(answer === 'denied' ? 'blocked' : 'off'); return; }
+      await subscribePhone();
+      localStorage.removeItem(NOTIFY_OFF);
+      showNotifyState('on');
+    } catch {
+      showNotifyState(turnOff ? 'on' : 'off');
+      document.getElementById('notifyText').textContent = 'لم يكتمل الطلب. تأكد من الإنترنت ثم حاول مرة أخرى.';
+    }
+  });
 
   // Card issued before secret keys: show this phone's saved copy, if any, and how to reactivate it.
   function showKeyRequired(cardId, message) {
@@ -522,6 +610,7 @@
           'اضغط على زر <strong>المشاركة</strong> (مربع يخرج منه سهم للأعلى) في شريط متصفح Safari بالأسفل.',
           'مرّر القائمة للأسفل واضغط على <strong>«إضافة إلى الصفحة الرئيسية»</strong> (Add to Home Screen).',
           'اضغط <strong>«إضافة»</strong> — ستظهر بطاقة مطعم عافيتوز كأيقونة مباشرة على شاشة جوالك!',
+          'افتح البطاقة من الأيقونة الجديدة واضغط <strong>«تفعيل»</strong> لتصلك الإشعارات.',
         ]
       : [
           'اضغط على زر <strong>القائمة (⋮)</strong> في أعلى متصفح Chrome.',

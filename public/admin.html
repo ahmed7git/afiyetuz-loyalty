@@ -289,12 +289,32 @@
                     <input id="sArmSec" type="number" min="20" max="300" class="input" required>
                   </div>
                 </div>
+                <div class="field">
+                  <label for="sReminderDays" class="field-label">تذكير العميل بعد غياب (يوم)</label>
+                  <input id="sReminderDays" type="number" min="0" max="180" class="input" required>
+                  <p class="panel-sub">رسالة واحدة لكل غياب. اكتب 0 لإيقافه.</p>
+                </div>
                 <label class="perm-item">
                   <input id="sOncePerDay" type="checkbox" checked>
                   <span>ختم واحد فقط لكل عميل في اليوم</span>
                 </label>
                 <button type="submit" class="btn btn-primary btn-xl">حفظ الإعدادات</button>
               </form>
+              <div id="offerSection" class="system-status hidden">
+                <h2 class="panel-title">إرسال عرض للعملاء</h2>
+                <p id="offerReach" class="panel-sub"></p>
+                <form id="offerForm" class="offer-form">
+                  <div class="field">
+                    <label for="offerTitle" class="field-label">العنوان</label>
+                    <input id="offerTitle" type="text" maxlength="60" class="input" placeholder="عرض نهاية الأسبوع" required>
+                  </div>
+                  <div class="field">
+                    <label for="offerBody" class="field-label">نص الرسالة</label>
+                    <textarea id="offerBody" maxlength="160" class="input" placeholder="سعر خاص على الوجبات العائلية يوم الجمعة في جميع الفروع" required></textarea>
+                  </div>
+                  <button id="offerBtn" type="submit" class="btn btn-primary">إرسال</button>
+                </form>
+              </div>
               <div class="system-status">
                 <h2 class="panel-title">حالة النظام</h2>
                 <div class="health-pills">
