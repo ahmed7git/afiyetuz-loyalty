@@ -147,7 +147,7 @@
         <section id="view-branches" class="admin-view">
           <div class="panel panel-plain">
             <div class="panel-head">
-              <p class="panel-sub">أضف موقع كل فرع ليصل إشعار لعملاء المحفظة عند مرورهم بجانبه.</p>
+              <p class="panel-sub">أضف موقع كل فرع على الخريطة. تستخدمه Google لتنبيه من أضاف البطاقة إلى Google Wallet عند اقترابه، حتى 10 فروع.</p>
               <div class="panel-tools">
                 <button id="syncWalletLocsBtn" type="button" class="btn btn-secondary btn-sm">تحديث بطاقات المحافظ</button>
                 <button id="addBranchBtn" type="button" class="btn btn-primary btn-sm">إضافة فرع</button>
@@ -315,6 +315,48 @@
                   <button id="offerBtn" type="submit" class="btn btn-primary">إرسال</button>
                 </form>
               </div>
+              <div id="weeklySection" class="system-status hidden">
+                <h2 class="panel-title">الرسالة الأسبوعية</h2>
+                <p class="panel-sub">تُرسل مرة كل أسبوع لكل من فعّل الإشعارات أو أضاف البطاقة إلى Google Wallet.</p>
+                <form id="weeklyForm" class="offer-form">
+                  <label class="perm-item">
+                    <input id="wOn" type="checkbox">
+                    <span>تشغيل الرسالة الأسبوعية</span>
+                  </label>
+                  <div class="form-2">
+                    <div class="field">
+                      <label for="wDay" class="field-label">اليوم</label>
+                      <select id="wDay" class="select">
+                        <option value="6">السبت</option>
+                        <option value="0">الأحد</option>
+                        <option value="1">الاثنين</option>
+                        <option value="2">الثلاثاء</option>
+                        <option value="3">الأربعاء</option>
+                        <option value="4">الخميس</option>
+                        <option value="5">الجمعة</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="wHour" class="field-label">الساعة</label>
+                      <select id="wHour" class="select"></select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="wTitle" class="field-label">العنوان</label>
+                    <input id="wTitle" type="text" maxlength="60" class="input" required>
+                  </div>
+                  <div class="field">
+                    <label for="wBody" class="field-label">نص الرسالة</label>
+                    <textarea id="wBody" maxlength="160" class="input" required></textarea>
+                    <p class="panel-sub">اكتب <strong>{الباقي}</strong> ليظهر مكانها ما بقي لكل عميل، مثل «3 أختام». ومن اكتملت بطاقته تصله رسالة بأن وجبته جاهزة.</p>
+                  </div>
+                  <div class="weekly-preview" aria-live="polite">
+                    <strong id="wPreviewTitle"></strong>
+                    <span id="wPreviewBody"></span>
+                  </div>
+                  <button type="submit" class="btn btn-primary">حفظ الرسالة الأسبوعية</button>
+                </form>
+              </div>
               <div class="system-status">
                 <h2 class="panel-title">حالة النظام</h2>
                 <div class="health-pills">
@@ -404,7 +446,7 @@
           </div>
         </div>
         <div class="field">
-          <label for="bProxMsg" class="field-label">رسالة الإشعار عند مرور العميل بجانب الفرع</label>
+          <label for="bProxMsg" class="field-label">رسالة القرب من الفرع (لمحفظة Apple فقط)</label>
           <input id="bProxMsg" type="text" class="input" placeholder="أنت بالقرب من مطعم عافيتوز! تفضّل واجمع ختمك اليوم">
         </div>
         <label class="perm-item">

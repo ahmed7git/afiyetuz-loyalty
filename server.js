@@ -284,7 +284,8 @@ function publicCustomer(c) {
 }
 
 function publicSettings(s) {
-  const { nextCardNumber, legacyCardCutoff, publicUrlOverride, eightStampsApplied, reminderDays, ...rest } = s;
+  const { nextCardNumber, legacyCardCutoff, publicUrlOverride, eightStampsApplied, reminderDays,
+    weeklyOn, weeklyDay, weeklyHour, weeklyTitle, weeklyBody, weeklyLastSent, ...rest } = s;
   return rest;
 }
 
@@ -476,6 +477,43 @@ async function sendToMany(customers, settings, publicBaseUrl, write) {
   return reached;
 }
 
+// Read it with the getUTC... methods: they give the restaurant's own clock
+const restaurantTime = (settings, now) => new Date(now + Number(settings.timezoneOffsetHours || 0) * 3600000);
+
+function stampsLeftText(left) {
+  if (left <= 1) return 'ختم واحد';
+  if (left === 2) return 'ختمان';
+  return left <= 10 ? `${left} أختام` : `${left} ختماً`;
+}
+
+// Late by up to three hours is still sent: hosting may have been asleep at the exact hour
+async function sendWeeklyMessage(now = Date.now()) {
+  const settings = await db.getSettings();
+  if (!settings.weeklyOn || messagesRunning) return 0;
+  const configured = getPublicBaseUrl(null, settings);
+  const publicBaseUrl = configured.startsWith('https://') ? configured : lastSecureBaseUrl;
+  const clock = restaurantTime(settings, now);
+  const late = clock.getUTCHours() - Number(settings.weeklyHour);
+  const today = clock.toISOString().slice(0, 10);
+  if (!publicBaseUrl || clock.getUTCDay() !== Number(settings.weeklyDay) || late < 0 || late > 3 || settings.weeklyLastSent === today) return 0;
+  messagesRunning = true;
+  try {
+    await db.updateSettings({ weeklyLastSent: today }); // first, so a restart never sends twice
+    const reminded = await db.listReminders();
+    const targets = (await listReachable()).filter((c) => now - (reminded.get(c.id) || 0) > 3 * 86400000);
+    const required = Math.max(1, Number(settings.stampsRequired) || 8);
+    const reached = await sendToMany(targets, settings, publicBaseUrl, (c) => (
+      c.bankedRewards > 0 || c.stamps >= required
+        ? ['وجبتك المجانية بانتظارك', `مرّ على أي فرع من فروع ${settings.restaurantName} واستلمها.`]
+        : [settings.weeklyTitle, settings.weeklyBody.replaceAll('{الباقي}', stampsLeftText(required - c.stamps))]
+    ));
+    console.log(`[Weekly] ${reached} of ${targets.length} reached`);
+    return reached;
+  } finally {
+    messagesRunning = false;
+  }
+}
+
 // One reminder per absence, in the afternoon or evening. Customers gone for much longer are left alone, so turning
 // this on does not message everyone who ever came.
 let lastSecureBaseUrl = '';
@@ -484,8 +522,9 @@ async function remindAbsentCustomers(now = Date.now()) {
   const days = Number(settings.reminderDays) || 0;
   const configured = getPublicBaseUrl(null, settings);
   const publicBaseUrl = configured.startsWith('https://') ? configured : lastSecureBaseUrl;
-  const hour = new Date(now + Number(settings.timezoneOffsetHours || 0) * 3600000).getUTCHours();
+  const hour = restaurantTime(settings, now).getUTCHours();
   if (days <= 0 || !publicBaseUrl || hour < 13 || hour >= 20 || messagesRunning) return 0;
+  if (settings.weeklyOn && restaurantTime(settings, now).getUTCDay() === Number(settings.weeklyDay)) return 0; // one message a day is enough
   messagesRunning = true;
   try {
     const sent = await db.listReminders();
@@ -561,12 +600,14 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
     await db.bumpAllCustomersUpdatedAt();
     let googleSynced = false;
     let googleError = '';
+    let googleBranches = 0;
     let appleSent = 0;
 
     if (googleWallet.getStatus().ready && publicBaseUrl.startsWith('https://')) {
       const r = await googleWallet.syncClassLocations({ settings, publicBaseUrl, branches });
       googleSynced = Boolean(r.synced);
       googleError = r.error || '';
+      googleBranches = r.branches || 0;
       refreshGooglePasses(settings, publicBaseUrl, branches);
     }
     if (appleWallet.getStatus().ready) {
@@ -576,7 +617,7 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
         appleSent = r.sent || 0;
       }
     }
-    return { googleSynced, googleError, appleSent, branchCount: branches.filter((b) => b.latitude !== null && b.longitude !== null).length };
+    return { googleSynced, googleError, googleBranches, appleSent, branchCount: branches.filter((b) => b.latitude !== null && b.longitude !== null).length };
   } catch (err) {
     console.error('[Sync Locations]', err.message);
     return { googleSynced: false, appleSent: 0, error: err.message };
@@ -1563,6 +1604,19 @@ const server = http.createServer(async (req, res) => {
           if (typeof body.oncePerDay === 'boolean') patch.oncePerDay = body.oncePerDay;
           if (body.reminderDays !== undefined) patch.reminderDays = Math.max(0, Math.min(180, Math.floor(Number(body.reminderDays) || 0)));
           if (body.standArmSeconds !== undefined) patch.standArmSeconds = Math.max(20, Math.min(300, Math.floor(Number(body.standArmSeconds) || 90)));
+          if (typeof body.weeklyOn === 'boolean') {
+            const title = String(body.weeklyTitle || '').trim();
+            const text = String(body.weeklyBody || '').trim();
+            const day = Number(body.weeklyDay);
+            const hour = Number(body.weeklyHour);
+            if (!title || !text || title.length > 60 || text.length > 160 || !Number.isInteger(day) || day < 0 || day > 6 || !Number.isInteger(hour) || hour < 8 || hour > 21) {
+              return sendJson(res, 400, { ok: false, message: 'أكمل العنوان والنص، واختر اليوم والساعة' });
+            }
+            Object.assign(patch, { weeklyOn: body.weeklyOn, weeklyTitle: title, weeklyBody: text, weeklyDay: day, weeklyHour: hour });
+            // Saved after this week's hour has passed: start next week instead of sending at once
+            const clock = restaurantTime(settings, Date.now());
+            if (body.weeklyOn && clock.getUTCDay() === day && clock.getUTCHours() >= hour) patch.weeklyLastSent = clock.toISOString().slice(0, 10);
+          }
           const oldRequired = Math.max(1, Number(settings.stampsRequired) || 8);
           const ruleChanged = (patch.stampsRequired !== undefined && patch.stampsRequired !== oldRequired)
             || (patch.rewardTitle !== undefined && patch.rewardTitle !== settings.rewardTitle);
@@ -1847,6 +1901,7 @@ db.init()
   .then(applyEightStamps)
   .then(() => webPush.init(DATA_DIR))
   .then(() => {
+    setInterval(() => sendWeeklyMessage().catch((e) => console.error('[Weekly]', e.message)), 5 * 60000).unref();
     setInterval(() => remindAbsentCustomers().catch((e) => console.error('[Reminders]', e.message)), 30 * 60000).unref();
     backup.scheduleDailyBackups(db, BACKUPS_DIR, async () => getTodayKey((await db.getSettings()).timezoneOffsetHours));
     server.listen(PORT, HOST, () => {

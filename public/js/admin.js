@@ -378,6 +378,17 @@
 
     document.getElementById('offerSection').classList.toggle('hidden', !isAdmin);
     if (isAdmin) loadOfferReach();
+    document.getElementById('weeklySection').classList.toggle('hidden', !isAdmin);
+    const wHour = document.getElementById('wHour');
+    if (!wHour.options.length) {
+      for (let h = 8; h <= 21; h++) wHour.add(new Option(`${h % 12 || 12} ${h < 12 ? 'صباحاً' : h < 15 ? 'ظهراً' : h < 18 ? 'عصراً' : 'مساءً'}`, h));
+    }
+    document.getElementById('wOn').checked = Boolean(s.weeklyOn);
+    document.getElementById('wDay').value = s.weeklyDay ?? 4;
+    wHour.value = s.weeklyHour ?? 12;
+    document.getElementById('wTitle').value = s.weeklyTitle || '';
+    document.getElementById('wBody').value = s.weeklyBody || '';
+    showWeeklyPreview();
     document.getElementById('backupSection').classList.toggle('hidden', !isAdmin);
     document.getElementById('backupLast').textContent = state.backup
       ? `آخر نسخة تلقائية: ${formatTime(state.backup.createdAt)}. تُحفظ نسخة كل يوم، ويبقى آخر 14 يوماً.`
@@ -390,6 +401,36 @@
     document.getElementById('auditActorFilter').innerHTML =
       '<option value="">كل الكاشيرات</option>' + state.staff.map((u) => `<option value="${u.id}">${esc(u.fullName)} (@${esc(u.username)})</option>`).join('');
   }
+
+  function showWeeklyPreview() {
+    document.getElementById('wPreviewTitle').textContent = document.getElementById('wTitle').value;
+    document.getElementById('wPreviewBody').textContent = document.getElementById('wBody').value.replaceAll('{الباقي}', '3 أختام');
+  }
+  document.getElementById('wTitle').addEventListener('input', showWeeklyPreview);
+  document.getElementById('wBody').addEventListener('input', showWeeklyPreview);
+
+  document.getElementById('weeklyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const day = document.getElementById('wDay');
+    const hour = document.getElementById('wHour');
+    const on = document.getElementById('wOn').checked;
+    try {
+      const res = await api('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          weeklyOn: on,
+          weeklyDay: Number(day.value),
+          weeklyHour: Number(hour.value),
+          weeklyTitle: document.getElementById('wTitle').value,
+          weeklyBody: document.getElementById('wBody').value,
+        }),
+      });
+      state.settings = res.settings;
+      showToast(on
+        ? `ستُرسل كل ${day.selectedOptions[0].text} الساعة ${hour.selectedOptions[0].text}${res.settings.weeklyLastSent && res.settings.weeklyLastSent === new Date(Date.now() + res.settings.timezoneOffsetHours * 3600000).toISOString().slice(0, 10) ? '، ابتداءً من الأسبوع القادم' : ''}`
+        : 'حُفظت الرسالة وهي متوقفة');
+    } catch (err) { showToast(err.message); }
+  });
 
   let reachable = 0;
   async function loadOfferReach() {
@@ -582,7 +623,7 @@
     try {
       const res = await api('/api/admin/sync-wallet-locations', { method: 'POST', body: '{}' });
       const google = res.googleSynced
-        ? 'بدأ تحديث بطاقات Google Wallet المحفوظة'
+        ? `بدأ تحديث بطاقات Google Wallet. فروع التنبيه عند القرب: ${res.googleBranches}`
         : state.walletStatus.google.ready ? `رفضت Google التحديث: ${res.googleError || 'راجع سجل السيرفر'}` : 'Google Wallet غير مفعّل';
       showToast(res.appleSent ? `${google}. أُرسل التحديث إلى ${res.appleSent} جهاز آيفون` : google);
     } catch (err) { showToast(err.message); }
