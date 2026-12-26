@@ -441,7 +441,7 @@ async function pushToPhones(customer, publicBaseUrl, title, body) {
   return results.filter((r) => r === 'sent').length;
 }
 
-// An offer or a reminder: the card is not changed. Google Wallet covers Android, the home-screen card covers iPhone.
+// An offer or a reminder: the card is not changed. Google Wallet is for those who did not turn on the site's messages.
 async function sendMessageToCustomer(customer, settings, publicBaseUrl, branches, title, body) {
   const byPhone = await pushToPhones(customer, publicBaseUrl, title, body);
   if (byPhone > 0) return true;
@@ -509,8 +509,14 @@ async function remindAbsentCustomers(now = Date.now()) {
 }
 
 async function notifyWalletsInBackground(customer, settings, publicBaseUrl, notifyHeader, notifyBody) {
-  if (notifyHeader && notifyBody) pushToPhones(customer, publicBaseUrl, notifyHeader, notifyBody).catch((e) => console.error('[Web Push]', e.message));
   try {
+    // The site's own message arrives at once, while Google decides when to show its one. A phone that got the first
+    // has its Google card updated silently, so nobody is told twice.
+    let told = 0;
+    if (notifyHeader && notifyBody) {
+      told = await pushToPhones(customer, publicBaseUrl, notifyHeader, notifyBody)
+        .catch((e) => { console.error('[Web Push]', e.message); return 0; });
+    }
     const branches = await db.listBranches({ activeOnly: true });
     const pushTokens = await db.getPushTokensForSerial(customer.id);
     if (pushTokens.length > 0 && appleWallet.getStatus().ready) {
@@ -518,7 +524,7 @@ async function notifyWalletsInBackground(customer, settings, publicBaseUrl, noti
     }
     if (googleWallet.getStatus().ready && publicBaseUrl.startsWith('https://')) {
       googleWallet
-        .syncPass({ customer, settings, publicBaseUrl, branches, notifyHeader, notifyBody })
+        .syncPass({ customer, settings, publicBaseUrl, branches, ...(told ? {} : { notifyHeader, notifyBody }) })
         .catch((e) => console.error('[Google Wallet]', e.message));
     }
   } catch (err) {

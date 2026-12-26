@@ -206,8 +206,7 @@
       link.href = `/card.webmanifest?id=${encodeURIComponent(customer.cardRef)}`;
       document.head.appendChild(link);
     }
-    // On Android the messages arrive through Google Wallet
-    if (!isOfflineFallback && payload.pushKey && !(plat === 'android' && payload.googleWalletReady)) setUpNotifications(plat, isStandalone);
+    if (!isOfflineFallback && payload.pushKey) setUpNotifications(plat, isStandalone);
 
     waBtn.href = buildWhatsAppSelfUrl(customer, settings);
 
