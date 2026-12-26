@@ -630,7 +630,7 @@ function rewriteTextForBasePath(text, ext) {
   }
   if (ext === '.html' || ext === '.js') {
     return text
-      .replace(/(href|src|action)=("|')\/(css|js|assets|fonts|api|card|scan|claim|cashier|admin|manifest|sw\.js)/g, `$1=$2${BASE_PATH}/$3`)
+      .replace(/(href|src|action)=("|')\/(css|js|assets|fonts|api|card|scan|claim|privacy|cashier|admin|manifest|sw\.js)/g, `$1=$2${BASE_PATH}/$3`)
       .replace(/(['"`])\/(api|card|scan|claim|cashier|admin|assets|fonts|css|js|sw\.js|manifest)/g, `$1${BASE_PATH}/$2`)
       .replace(/window\.location\.origin\}\/card/g, `window.location.origin}${BASE_PATH}/card`);
   }
@@ -1604,6 +1604,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'GET' && pathname === '/scan') {
       return serveFile(res, path.join(PUBLIC_DIR, 'scan.html'));
+    }
+    if (method === 'GET' && pathname === '/privacy') {
+      return serveFile(res, path.join(PUBLIC_DIR, 'privacy.html'));
     }
     if (method === 'GET' && pathname === '/claim') {
       return serveFile(res, path.join(PUBLIC_DIR, 'claim.html'));

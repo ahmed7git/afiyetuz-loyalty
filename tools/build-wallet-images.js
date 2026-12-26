@@ -69,8 +69,8 @@ function heroLayout(required) {
   return {
     frameW, frameH, ornW,
     ornH: (ornW * 786) / 1900,
-    edge: (ornW * 23) / 1900,
-    overlap: (ornW * 34.06) / 846,
+    edge: (ornW * 14) / 1900,
+    overlap: (ornW * 32.06) / 846,
     size: twoRows ? 96 : Math.min(142, Math.floor((frameW - 52 - 18 * (required - 1)) / required)),
     gap: twoRows ? 12 : 18,
   };

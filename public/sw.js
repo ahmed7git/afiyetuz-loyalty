@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v21';
+const CACHE_NAME = 'afiyetuz-loyalty-v22';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
