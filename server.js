@@ -1342,7 +1342,6 @@ const server = http.createServer(async (req, res) => {
 
         return sendJson(res, 200, {
           user: sanitizeUser(user),
-          dbEngine: db.engine,
           settings,
           publicBaseUrl,
           standUrl,
@@ -1351,8 +1350,7 @@ const server = http.createServer(async (req, res) => {
           standArm: getArmForUser(user),
           pendingRequests,
           branches,
-          isHttps,
-          walletStatus: { apple: { ...appleWallet.getStatus(), ready: appleWallet.isOffered() }, google: googleWallet.getStatus() },
+          walletStatus: { apple: { ready: appleWallet.isOffered() }, google: { ready: googleWallet.getStatus().ready } },
           stats,
           customers: customers.map(sanitizeCustomer),
         });

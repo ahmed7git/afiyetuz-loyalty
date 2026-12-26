@@ -3,7 +3,6 @@
 
   const state = {
     user: null,
-    dbEngine: 'json_fallback',
     settings: {},
     publicBaseUrl: '',
     standUrl: '',
@@ -11,8 +10,7 @@
     standQrDataUrl: '',
     standArm: null,
     pendingRequests: [],
-    isHttps: false,
-    walletStatus: { apple: { ready: false, missing: [] }, google: { ready: false, missing: [] } },
+    walletStatus: { apple: { ready: false }, google: { ready: false } },
     stats: { totalCustomers: 0, readyForReward: 0, totalRewardsRedeemed: 0, stampsToday: 0 },
     customers: [],
     lastScannedCustomer: null,
@@ -220,8 +218,6 @@
     document.getElementById('exportCsvBtn').classList.toggle('hidden', !can('canExportCsv'));
     document.querySelector('.mode-switch').classList.toggle('hidden', u.role !== 'admin');
 
-    document.getElementById('cashierSessionSummary').textContent =
-      `${u.fullName || ''}، ${u.branchName || 'جميع الفروع'}. التخزين: ${state.dbEngine === 'mysql' ? 'MySQL' : 'محلي'}.`;
 
     document.getElementById('offerSummaryText').textContent =
       `كل ${req} أختام: ${reward}`;
@@ -241,26 +237,8 @@
     }
 
     // Wallet Status Badges
-    const a = state.walletStatus.apple || { ready: false, missing: [] };
-    const g = state.walletStatus.google || { ready: false, missing: [] };
-    const gBadge = document.getElementById('googleStatusBadge');
-    gBadge.textContent = g.ready ? 'مفعّل' : 'غير مفعّل';
-    gBadge.classList.toggle('is-ready', g.ready);
-    document.getElementById('googleStatusDetail').textContent = g.ready
-      ? `Issuer ID: ${g.issuerId}`
-      : `المطلوب: ${(g.missing || []).join(' , ')}`;
-
-    const aBadge = document.getElementById('appleStatusBadge');
-    aBadge.textContent = a.ready ? 'مفعّل' : 'غير مفعّل';
-    aBadge.classList.toggle('is-ready', a.ready);
-    document.getElementById('appleStatusDetail').textContent = a.ready
-      ? `Pass Type: ${a.passTypeId}`
-      : 'يستخدم عملاء الآيفون البطاقة عبر المتصفح حالياً.';
-
-    const hBadge = document.getElementById('httpsStatusBadge');
-    hBadge.textContent = state.isHttps ? 'متصل بالإنترنت' : 'شبكة محلية';
-    hBadge.classList.toggle('is-ready', state.isHttps);
-    document.getElementById('publicUrlDisplay').textContent = state.standUrl || '';
+    document.getElementById('googleWalletItem').classList.toggle('hidden', !state.walletStatus.google.ready);
+    document.getElementById('appleWalletItem').classList.toggle('hidden', !state.walletStatus.apple.ready);
     if (state.standUrl) document.getElementById('tryScanLink').search = new URL(state.standUrl).search;
   }
 

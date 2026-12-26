@@ -103,12 +103,13 @@ body.cashier-page:has(#appRoot.hidden) { padding-bottom: 0; }
 /* More */
 .poster-block { display: grid; gap: 14px; }
 .poster-block .action-pair { width: 100%; max-width: 420px; margin: 4px auto 0; }
-.wallet-status-card { padding: 12px 0; }
-.wallet-status-card + .wallet-status-card { border-top: 1.5px solid var(--rule); }
-.wallet-status-card:last-child { padding-bottom: 0; }
-.wallet-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
-.wallet-missing { margin: 2px 0 0; font-size: 0.88rem; color: var(--ink-muted); overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: right; }
+.wallet-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.wallet-list li { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 600; }
+.wallet-list li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.wallet-list li.hidden { display: none; }
+.wallet-list span { margin-inline-start: auto; font-size: 0.9rem; font-weight: 400; color: var(--ink-muted); }
 .account-actions { margin-top: 14px; }
+.account-actions:has(> .hidden) { grid-template-columns: 1fr; }
 
 /* Bottom navigation */
 .bottom-nav { position: fixed; bottom: var(--tabbar-bottom); inset-inline: 16px; z-index: 40; pointer-events: none; }
