@@ -162,7 +162,7 @@
         }
 
         const c = data.customer;
-        const reqStamps = (data.settings && data.settings.stampsRequired) || 5;
+        const reqStamps = (data.settings && data.settings.stampsRequired) || 8;
         try {
           localStorage.setItem(STORAGE_ID, c.id);
           localStorage.setItem(STORAGE_SNAP, JSON.stringify({

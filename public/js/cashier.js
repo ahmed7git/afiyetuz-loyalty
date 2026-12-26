@@ -69,11 +69,11 @@
 
   function buildWhatsAppUrl(customer, overridePhone) {
     const s = state.settings || {};
-    const req = Math.max(1, Number(s.stampsRequired) || 5);
+    const req = Math.max(1, Number(s.stampsRequired) || 8);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
     const remaining = Math.max(0, req - stamps);
     const rest = s.restaurantName || 'عافيتوز';
-    const reward = s.rewardTitle || 'الوجبة السادسة مجاناً';
+    const reward = s.rewardTitle || 'الوجبة التاسعة مجاناً';
     const base = (state.publicBaseUrl || window.location.origin).replace(/\/$/, '');
     const cardUrl = `${base}/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`;
     const greeting = customer.name ? `أهلاً ${customer.name} في مطعم ${rest}!` : `أهلاً بك في مطعم ${rest}!`;
@@ -88,7 +88,7 @@
   }
 
   function renderDots(stamps, req) {
-    let html = '<span class="mini-dots" aria-hidden="true">';
+    let html = `<span class="mini-dots" style="--cols:${req <= 6 ? req : Math.ceil(req / 2)}" aria-hidden="true">`;
     for (let i = 1; i <= req; i++) html += `<span class="mini-dot${i <= stamps ? ' is-filled' : ''}"></span>`;
     return `${html}</span>`;
   }
@@ -207,8 +207,8 @@
   function renderOverview() {
     const s = state.settings;
     const u = state.user || {};
-    const req = s.stampsRequired || 5;
-    const reward = s.rewardTitle || 'الوجبة السادسة مجاناً';
+    const req = s.stampsRequired || 8;
+    const reward = s.rewardTitle || 'الوجبة التاسعة مجاناً';
     const rest = s.restaurantName || 'عافيتوز';
     const isAdminOrMgr = u.role === 'admin' || u.role === 'branch_manager';
 
@@ -324,7 +324,7 @@
       box.innerHTML = '';
       return;
     }
-    const reqStamps = Number(state.settings.stampsRequired) || 5;
+    const reqStamps = Number(state.settings.stampsRequired) || 8;
     box.classList.remove('hidden');
     box.innerHTML = state.pendingRequests.map((r) => {
       const full = r.currentStamps >= reqStamps;
@@ -353,7 +353,7 @@
       box.classList.add('hidden');
       return;
     }
-    const req = Number(state.settings.stampsRequired) || 5;
+    const req = Number(state.settings.stampsRequired) || 8;
     const ready = customer.stamps >= req || (customer.bankedRewards || 0) > 0;
     box.classList.remove('hidden');
     box.classList.toggle('is-reward', ready);
@@ -402,7 +402,7 @@
 
   function renderCustomersList() {
     const q = (document.getElementById('custSearchInput').value || '').trim().toLowerCase();
-    const req = Number(state.settings.stampsRequired) || 5;
+    const req = Number(state.settings.stampsRequired) || 8;
     const container = document.getElementById('customersList');
 
     const list = state.customers.filter((c) => {
@@ -532,7 +532,7 @@
     state.scannedCameraCustomer = customer;
     state.scannedVerified = verified;
     document.getElementById('scWarning').classList.toggle('hidden', verified);
-    const req = Number(state.settings.stampsRequired) || 5;
+    const req = Number(state.settings.stampsRequired) || 8;
     const ready = customer.stamps >= req || (customer.bankedRewards || 0) > 0;
     document.getElementById('scannedCustomerCard').classList.remove('hidden');
     document.getElementById('scName').textContent = customer.name || 'عضو عافيتوز';
@@ -827,7 +827,7 @@
       if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
       renderAll();
       renderScanAlert(p.customer, p);
-      showToast(`تم احتساب ختم للبطاقة ${p.customer.id} (${p.customer.stamps}/${state.settings.stampsRequired || 5})`);
+      showToast(`تم احتساب ختم للبطاقة ${p.customer.id} (${p.customer.stamps}/${state.settings.stampsRequired || 8})`);
     });
     eventSource.addEventListener('customer_updated', (e) => {
       const p = JSON.parse(e.data);

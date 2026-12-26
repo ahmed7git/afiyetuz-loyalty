@@ -211,7 +211,7 @@ button, a, label, select { -webkit-tap-highlight-color: transparent; touch-actio
 .stamp-dot.is-next { border-style: solid; background: var(--brand-tint-strong); }
 .stamp-dot img { width: 104%; max-width: none; }
 
-.mini-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.mini-dots { display: inline-grid; grid-template-columns: repeat(var(--cols, 4), 11px); gap: 3px; vertical-align: middle; }
 .mini-dot { width: 11px; height: 11px; border: 1.5px solid var(--line); border-radius: 50%; }
 .mini-dot.is-filled { background: var(--line); }
 

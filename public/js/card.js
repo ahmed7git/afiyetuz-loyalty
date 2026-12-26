@@ -27,11 +27,11 @@
   }
 
   function buildWhatsAppSelfUrl(customer, settings) {
-    const req = Math.max(1, Number(settings.stampsRequired) || 5);
+    const req = Math.max(1, Number(settings.stampsRequired) || 8);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
     const cardUrl = `${window.location.origin}/card?id=${encodeURIComponent(customer.cardRef || customer.id)}`;
     const rest = settings.restaurantName || 'عافيتوز';
-    const reward = settings.rewardTitle || 'الوجبة السادسة مجاناً';
+    const reward = settings.rewardTitle || 'الوجبة التاسعة مجاناً';
     const msg = stamps >= req
       ? `بطاقة ولاء مطعم ${rest}\nرقم البطاقة: ${customer.id}\nالأختام: ${stamps} / ${req} — ${reward} جاهزة للصرف!\nرابط البطاقة:\n${cardUrl}`
       : `بطاقة ولاء مطعم ${rest}\nرقم البطاقة: ${customer.id}\nالأختام الحالية: ${stamps} من ${req}\nرابط بطاقتي المحدثة:\n${cardUrl}`;
@@ -104,7 +104,7 @@
   function renderCard(payload, isOfflineFallback = false) {
     cardData = payload;
     const { customer, settings, qrSvg, qrDataUrl } = payload;
-    const required = Math.max(1, Number(settings.stampsRequired) || 5);
+    const required = Math.max(1, Number(settings.stampsRequired) || 8);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
     const banked = Math.max(0, Number(customer.bankedRewards) || 0);
     const isComplete = stamps >= required;
@@ -129,7 +129,7 @@
     } else {
       const remaining = required - stamps;
       const word = remaining === 1 ? 'ختم واحد' : remaining === 2 ? 'ختمان' : `${remaining} أختام`;
-      vaultNote.textContent = `باقي ${word} وتحصل على ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+      vaultNote.textContent = `باقي ${word} وتحصل على ${settings.rewardTitle || 'الوجبة التاسعة مجاناً'}`;
       vaultNote.classList.remove('is-reward-ready');
     }
 
@@ -328,13 +328,13 @@
   async function generatePassPng() {
     if (!cardData) return null;
     const { customer, settings, qrSvg, qrDataUrl } = cardData;
-    const required = Math.max(1, Number(settings.stampsRequired) || 5);
+    const required = Math.max(1, Number(settings.stampsRequired) || 8);
     const stamps = Math.max(0, Number(customer.stamps) || 0);
     const isComplete = stamps >= required;
 
     // Coordinates below are those of the approved artwork (1333 x 2000).
     const banked = Math.max(0, Number(customer.bankedRewards) || 0);
-    const reward = settings.rewardTitle || 'الوجبة السادسة مجاناً';
+    const reward = settings.rewardTitle || 'الوجبة التاسعة مجاناً';
     const cols = stampColumns(required);
     const rows = Math.ceil(required / cols);
     const grow = (rows - 1) * 170.5 + (banked > 0 ? 50 : 0);

@@ -316,7 +316,7 @@
 
   function renderCustomers() {
     const q = (document.getElementById('adminCustSearch').value || '').trim().toLowerCase();
-    const req = Number(state.settings.stampsRequired) || 5;
+    const req = Number(state.settings.stampsRequired) || 8;
     const rows = state.customers.filter((c) => {
       if (!q) return true;
       return c.id.toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
@@ -355,14 +355,14 @@
   function populateFiltersAndSettings() {
     const s = state.settings;
     document.getElementById('sRestName').value = s.restaurantName || 'عافيتوز';
-    document.getElementById('sStampsReq').value = s.stampsRequired || 5;
-    document.getElementById('sRewardTitle').value = s.rewardTitle || 'الوجبة السادسة مجاناً';
+    document.getElementById('sStampsReq').value = s.stampsRequired || 8;
+    document.getElementById('sRewardTitle').value = s.rewardTitle || 'الوجبة التاسعة مجاناً';
     document.getElementById('sStandMode').value = s.standMode || 'secure';
     document.getElementById('sArmSec').value = s.standArmSeconds || 90;
     document.getElementById('sOncePerDay').checked = s.oncePerDay !== false;
 
     document.getElementById('posterName').textContent = `بطاقة ولاء مطعم ${s.restaurantName || 'عافيتوز'}`;
-    document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 5} أختام\n${s.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+    document.getElementById('posterOffer').textContent = `اجمع ${s.stampsRequired || 8} أختام\n${s.rewardTitle || 'الوجبة التاسعة مجاناً'}`;
     const standBranch = document.getElementById('standBranch');
     const chosen = standBranch.value || String(state.user.branchId || '');
     const isAdmin = state.user.role === 'admin';

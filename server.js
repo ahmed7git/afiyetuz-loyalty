@@ -364,7 +364,7 @@ setInterval(() => {
 }, 60000);
 
 function applyStampMutation(customer, stampsRequired) {
-  const req = Math.max(1, Number(stampsRequired) || 5);
+  const req = Math.max(1, Number(stampsRequired) || 8);
   let unlockedReward = false;
   let bankedExtra = false;
   if (customer.stamps >= req) {
@@ -378,6 +378,41 @@ function applyStampMutation(customer, stampsRequired) {
   customer.totalVisits = (customer.totalVisits || 0) + 1;
   customer.lastVisitAt = new Date().toISOString();
   return { unlockedReward, bankedExtra };
+}
+
+// Raising the number of stamps must not take a finished card back to "5 of 8": its free meal is saved first.
+async function saveFinishedCards(oldRequired, newRequired) {
+  if (newRequired <= oldRequired) return 0;
+  let saved = 0;
+  for (const { id } of (await db.listCustomers({ limit: 1000000 })).filter((c) => c.stamps >= oldRequired)) {
+    const change = await db.mutateCustomer(id, (c) => {
+      if (c.stamps < oldRequired) return false;
+      c.bankedRewards = (c.bankedRewards || 0) + 1;
+      c.stamps = 0;
+      return true;
+    });
+    if (change.saved) saved += 1;
+  }
+  return saved;
+}
+
+// One time only; afterwards the number is whatever the admin sets.
+async function applyEightStamps() {
+  const settings = await db.getSettings();
+  if (settings.eightStampsApplied) return;
+  const old = Math.max(1, Number(settings.stampsRequired) || 5);
+  if (old !== 8) backup.writeBackupFile(BACKUPS_DIR, 'before-8-stamps.json.gz', await backup.buildBackup(db));
+  const saved = await saveFinishedCards(old, 8);
+  await db.updateSettings({
+    stampsRequired: 8,
+    rewardTitle: String(settings.rewardTitle || '').replace('السادسة', 'التاسعة') || 'الوجبة التاسعة مجاناً',
+    rewardNote: '',
+    eightStampsApplied: true,
+  });
+  if (old === 8) return;
+  console.log(`[Stamps] ${old} -> 8, ${saved} finished cards saved as free meals`);
+  const updated = await db.getSettings();
+  syncAllBranchLocationsToWallets(updated, getPublicBaseUrl(null, updated)); // in the background
 }
 
 async function notifyWalletsInBackground(customer, settings, publicBaseUrl, notifyHeader, notifyBody) {
@@ -451,7 +486,7 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
 async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, actor = null, branch = null, source = 'stand_stamp' }) {
   const settings = await db.getSettings();
   const todayKey = getTodayKey(settings.timezoneOffsetHours);
-  const reqStamps = Math.max(1, Number(settings.stampsRequired) || 5);
+  const reqStamps = Math.max(1, Number(settings.stampsRequired) || 8);
 
   let customer = existingCardId ? await db.getCustomer(existingCardId) : null;
 
@@ -1241,7 +1276,7 @@ const server = http.createServer(async (req, res) => {
             if (typeof body.phone === 'string') c.phone = body.phone.trim();
             if (typeof body.notes === 'string') c.notes = body.notes.trim();
             if (setStamps) {
-              const maxS = Math.max(1, Number(settings.stampsRequired) || 5);
+              const maxS = Math.max(1, Number(settings.stampsRequired) || 8);
               c.stamps = Math.max(0, Math.min(maxS, Math.floor(body.stamps)));
             }
           });
@@ -1294,7 +1329,7 @@ const server = http.createServer(async (req, res) => {
               c.totalVisits = Math.max(0, (c.totalVisits || 1) - 1);
             } else if ((c.bankedRewards || 0) > 0) {
               c.bankedRewards -= 1;
-              c.stamps = Math.max(0, (Number(settings.stampsRequired) || 5) - 1);
+              c.stamps = Math.max(0, (Number(settings.stampsRequired) || 8) - 1);
             }
             return true;
           });
@@ -1325,7 +1360,7 @@ const server = http.createServer(async (req, res) => {
           if (!hasPerm(user, 'canRedeemReward')) {
             return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية صرف المكافأة المجانية' });
           }
-          const reqS = Math.max(1, Number(settings.stampsRequired) || 5);
+          const reqS = Math.max(1, Number(settings.stampsRequired) || 8);
           const body = await readJsonBody(req);
           let stale = false;
           const change = await db.mutateCustomer(id, (c) => {
@@ -1405,13 +1440,19 @@ const server = http.createServer(async (req, res) => {
           const body = await readJsonBody(req);
           const patch = {};
           if (typeof body.restaurantName === 'string' && body.restaurantName.trim()) patch.restaurantName = body.restaurantName.trim();
-          if (body.stampsRequired !== undefined) patch.stampsRequired = Math.max(2, Math.min(12, Math.floor(Number(body.stampsRequired) || 5)));
+          if (body.stampsRequired !== undefined) patch.stampsRequired = Math.max(2, Math.min(12, Math.floor(Number(body.stampsRequired) || 8)));
           if (typeof body.rewardTitle === 'string' && body.rewardTitle.trim()) patch.rewardTitle = body.rewardTitle.trim();
           if (typeof body.rewardNote === 'string') patch.rewardNote = body.rewardNote.trim();
           if (body.standMode === 'secure' || body.standMode === 'auto') patch.standMode = body.standMode;
           if (typeof body.oncePerDay === 'boolean') patch.oncePerDay = body.oncePerDay;
           if (body.standArmSeconds !== undefined) patch.standArmSeconds = Math.max(20, Math.min(300, Math.floor(Number(body.standArmSeconds) || 90)));
+          const oldRequired = Math.max(1, Number(settings.stampsRequired) || 8);
+          const ruleChanged = (patch.stampsRequired !== undefined && patch.stampsRequired !== oldRequired)
+            || (patch.rewardTitle !== undefined && patch.rewardTitle !== settings.rewardTitle);
+          if (ruleChanged && patch.rewardNote === undefined) patch.rewardNote = '';
+          if (patch.stampsRequired !== undefined) await saveFinishedCards(oldRequired, patch.stampsRequired);
           const updated = await db.updateSettings(patch);
+          if (ruleChanged) syncAllBranchLocationsToWallets(updated, publicBaseUrl); // in the background
           await db.addAuditLog({
             action: 'update_settings',
             actorUserId: user.id,
@@ -1649,6 +1690,7 @@ async function revokeCommonPinSessions() {
 
 db.init()
   .then(revokeCommonPinSessions)
+  .then(applyEightStamps)
   .then(() => {
     backup.scheduleDailyBackups(db, BACKUPS_DIR, async () => getTodayKey((await db.getSettings()).timezoneOffsetHours));
     server.listen(PORT, HOST, () => {

@@ -95,7 +95,7 @@
     <section id="welcomeView">
       <h1 id="dispRestName">أهلاً بك في عافيتوز</h1>
       <p class="subtitle">انضم لبطاقة الولاء الرقمية بدون تطبيق وبدون إنترنت</p>
-      <div id="dispOffer" class="offer-badge">اجمع 5 أختام ← الوجبة السادسة مجاناً</div>
+      <div id="dispOffer" class="offer-badge">اجمع 8 أختام ← الوجبة التاسعة مجاناً</div>
     </section>
 
     <section id="scanView" class="hidden">
@@ -120,7 +120,7 @@
     (function () {
       let timer = null;
       let resetTimeout = null;
-      let settings = { restaurantName: 'عافيتوز', stampsRequired: 5, rewardTitle: 'الوجبة السادسة مجاناً' };
+      let settings = { restaurantName: 'عافيتوز', stampsRequired: 8, rewardTitle: 'الوجبة التاسعة مجاناً' };
 
       function showView(name) {
         document.getElementById('welcomeView').classList.toggle('hidden', name !== 'welcome');
@@ -131,7 +131,7 @@
       function applySettings(s) {
         settings = s || settings;
         document.getElementById('dispRestName').textContent = `أهلاً بك في ${settings.restaurantName || 'عافيتوز'}`;
-        document.getElementById('dispOffer').textContent = `اجمع ${settings.stampsRequired || 5} أختام ← ${settings.rewardTitle || 'الوجبة السادسة مجاناً'}`;
+        document.getElementById('dispOffer').textContent = `اجمع ${settings.stampsRequired || 8} أختام ← ${settings.rewardTitle || 'الوجبة التاسعة مجاناً'}`;
       }
 
       function showQr(tok) {
@@ -168,7 +168,7 @@
       es.addEventListener('token_claimed', (e) => {
         clearInterval(timer);
         const p = JSON.parse(e.data);
-        const req = Number(settings.stampsRequired) || 5;
+        const req = Number(settings.stampsRequired) || 8;
         const c = p.customer;
         document.getElementById('successHead').textContent = c.stamps >= req
           ? `مبروك! ${settings.rewardTitle || 'وجبتك المجانية'} جاهزة!`
