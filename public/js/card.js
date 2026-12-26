@@ -95,7 +95,7 @@
         if (isComplete && i === required) slot.classList.add('is-reward');
         if (justStamped && i === stamps) slot.classList.add('just-earned');
         slot.setAttribute('aria-label', `ختم ${i} مكتمل`);
-        slot.innerHTML = '<img src="/assets/stamp-dish.png" alt="" class="stamp-dish-img">';
+        slot.innerHTML = '<img src="/assets/stamp-dish.webp" alt="" class="stamp-dish-img">';
       } else {
         slot.setAttribute('aria-label', `ختم ${i} متبقي`);
         slot.textContent = String(i);
@@ -447,7 +447,7 @@
     ctx.fillRect(0, 0, W, H);
 
     const [ornamentTop, ornamentBottom, wordmark, dish] = await Promise.all(
-      ['/assets/card-ornament-top.svg', '/assets/card-ornament-bottom.svg', '/assets/wordmark.svg', '/assets/stamp-dish.png'].map((src) => loadImage(src).catch(() => null))
+      ['/assets/card-ornament-top.svg', '/assets/card-ornament-bottom.svg', '/assets/wordmark.svg', '/assets/stamp-dish.webp'].map((src) => loadImage(src).catch(() => null))
     );
     try {
       await Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 32px "IBM Plex Sans Arabic"`, 'ختم 5')));

@@ -99,7 +99,7 @@
     let html = `<div class="stamp-row" style="--cols:${cols}" role="img" aria-label="${stamps} من ${req} أختام">`;
     for (let i = 1; i <= req; i++) {
       html += i <= stamps
-        ? '<span class="stamp-dot is-filled"><img src="/assets/stamp-dish.png" alt=""></span>'
+        ? '<span class="stamp-dot is-filled"><img src="/assets/stamp-dish.webp" alt=""></span>'
         : `<span class="stamp-dot${i === next ? ' is-next' : ''}">${i === next ? '+1' : i}</span>`;
     }
     return `${html}</div>`;

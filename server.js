@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const QRCode = require('qrcode');
 const webPush = require('./lib/web-push');
 
@@ -791,6 +792,36 @@ function readJsonBody(req) {
   });
 }
 
+// Everything in public/ except the pictures only the wallets use. Changes whenever a page, style or script does.
+const BUILD = (() => {
+  const hash = crypto.createHash('sha256');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).forEach((d) => {
+    const full = path.join(dir, d.name);
+    if (d.isDirectory()) { if (!/^(wallet|wallet-art|strips)$/.test(d.name)) walk(full); } else hash.update(d.name).update(fs.readFileSync(full));
+  });
+  walk(PUBLIC_DIR);
+  return hash.digest('hex').slice(0, 10);
+})();
+
+// The version in a file's address: its own content for pictures and fonts, the whole build for styles and scripts
+const fileVersions = new Map();
+function versionOf(rel) {
+  if (/\.(css|js)$/.test(rel)) return BUILD;
+  if (!fileVersions.has(rel)) {
+    let v = '';
+    try { v = crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC_DIR, rel))).digest('hex').slice(0, 10); } catch {}
+    fileVersions.set(rel, v);
+  }
+  return fileVersions.get(rel);
+}
+
+function addVersions(text) {
+  return text.replace(/(["'(])(\/(?:assets|css|js|fonts)\/[\w./@-]+\.(?:png|webp|svg|woff2|css|js))(?=["')])/g, (all, open, rel) => {
+    const v = versionOf(rel);
+    return v ? `${open}${rel}?v=${v}` : all;
+  });
+}
+
 function rewriteTextForBasePath(text, ext) {
   if (!BASE_PATH) return text;
   if (ext === '.css') {
@@ -808,25 +839,60 @@ function rewriteTextForBasePath(text, ext) {
   return text;
 }
 
-function serveFile(res, filePath) {
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+const TEXT_TYPES = new Set(['.html', '.css', '.js', '.webmanifest', '.svg', '.json']);
+const textCache = new Map(); // file and its time -> ready answer, also compressed
+
+function readyText(filePath, ext, stat) {
+  const key = `${filePath}|${stat.mtimeMs}|${stat.size}`;
+  if (!textCache.has(key)) {
+    let text = fs.readFileSync(filePath, 'utf8');
+    if (path.basename(filePath) !== 'jsQR.js' && ext !== '.svg') {
+      text = rewriteTextForBasePath(ext === '.webmanifest' ? text : addVersions(text).replace('__BUILD__', BUILD), ext);
+    }
+    const plain = Buffer.from(text);
+    textCache.set(key, { plain, br: zlib.brotliCompressSync(plain, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: zlib.gzipSync(plain), etag: `"${crypto.createHash('sha256').update(plain).digest('hex').slice(0, 16)}"` });
+  }
+  return textCache.get(key);
+}
+
+function serveFile(req, res, filePath) {
+  const stat = fs.existsSync(filePath) ? fs.statSync(filePath) : null;
+  if (!stat || stat.isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('404 Not Found');
     return;
   }
   const ext = path.extname(filePath).toLowerCase();
-  const mime = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheHeader = (ext === '.png' || ext === '.webp' || ext === '.svg' || ext === '.woff2') ? 'public, max-age=86400' : 'no-cache';
+  const isText = TEXT_TYPES.has(ext);
+  const ready = isText ? readyText(filePath, ext, stat) : null;
+  const etag = ready ? ready.etag : `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
 
-  if (BASE_PATH && ['.html', '.css', '.js', '.webmanifest'].includes(ext) && path.basename(filePath) !== 'jsQR.js') {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': cacheHeader });
-    res.end(rewriteTextForBasePath(raw, ext));
+  // An address with a version never changes its content, so phones and Google may keep it for a year
+  const asked = new URL(req.url, 'http://localhost').searchParams.get('v');
+  const rel = `/${path.relative(PUBLIC_DIR, filePath).split(path.sep).join('/')}`;
+  const forever = asked && (rel.startsWith('/assets/wallet-art/') || asked === versionOf(rel));
+  const headers = {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Cache-Control': forever ? 'public, max-age=31536000, immutable'
+      : ['.png', '.webp', '.svg', '.woff2'].includes(ext) ? 'public, max-age=86400' : 'no-cache',
+    ETag: etag,
+  };
+  if (isText) headers.Vary = 'Accept-Encoding';
+  if (String(req.headers['if-none-match'] || '').replace(/W\//g, '').split(/\s*,\s*/).includes(etag)) {
+    res.writeHead(304, headers);
+    res.end();
     return;
   }
-
-  res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': cacheHeader });
-  fs.createReadStream(filePath).pipe(res);
+  if (!ready) {
+    res.writeHead(200, { ...headers, 'Content-Length': stat.size });
+    fs.createReadStream(filePath).on('error', () => res.destroy()).pipe(res);
+    return;
+  }
+  const accepts = String(req.headers['accept-encoding'] || '');
+  const encoding = /\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : '';
+  const body = ready[encoding || 'plain'];
+  res.writeHead(200, { ...headers, 'Content-Length': body.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+  res.end(body);
 }
 
 async function getAuthUser(req) {
@@ -854,6 +920,13 @@ const server = http.createServer(async (req, res) => {
       else if (pathname.startsWith(BASE_PATH + '/')) pathname = pathname.slice(BASE_PATH.length) || '/';
     }
     const method = req.method.toUpperCase();
+
+    // Pictures, fonts, styles and scripts: answered at once, without asking the database anything
+    if (method === 'GET' && /^\/(assets|css|js|fonts)\//.test(pathname)) {
+      const asset = path.join(PUBLIC_DIR, path.normalize(pathname));
+      if (asset.startsWith(PUBLIC_DIR + path.sep)) return serveFile(req, res, asset);
+    }
+
     const settings = await db.getSettings();
     const publicBaseUrl = getPublicBaseUrl(req, settings);
     const isHttps = publicBaseUrl.startsWith('https://');
@@ -1837,19 +1910,19 @@ const server = http.createServer(async (req, res) => {
 
     // ---- HTML Routes ----
     if (method === 'GET' && (pathname === '/' || pathname === '/cashier')) {
-      return serveFile(res, path.join(PUBLIC_DIR, 'cashier.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'cashier.html'));
     }
     if (method === 'GET' && pathname === '/admin') {
-      return serveFile(res, path.join(PUBLIC_DIR, 'admin.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
     }
     if (method === 'GET' && pathname === '/scan') {
-      return serveFile(res, path.join(PUBLIC_DIR, 'scan.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'scan.html'));
     }
     if (method === 'GET' && pathname === '/privacy') {
-      return serveFile(res, path.join(PUBLIC_DIR, 'privacy.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'privacy.html'));
     }
     if (method === 'GET' && pathname === '/claim') {
-      return serveFile(res, path.join(PUBLIC_DIR, 'claim.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'claim.html'));
     }
     if (method === 'GET' && pathname === '/card.webmanifest') {
       const manifest = JSON.parse(rewriteTextForBasePath(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'), '.webmanifest'));
@@ -1866,16 +1939,16 @@ const server = http.createServer(async (req, res) => {
         const link = ref && ref.key ? `<link rel="manifest" href="/card.webmanifest?id=${encodeURIComponent(`${ref.id}-${ref.key}`)}">` : '';
         const html = fs.readFileSync(path.join(PUBLIC_DIR, 'card.html'), 'utf8').replace(/<link rel="manifest"[^>]*>/, link);
         res.writeHead(200, { 'Content-Type': MIME_TYPES['.html'], 'Cache-Control': 'no-cache', Vary: 'User-Agent' });
-        return res.end(rewriteTextForBasePath(html, '.html'));
+        return res.end(rewriteTextForBasePath(addVersions(html), '.html'));
       }
-      return serveFile(res, path.join(PUBLIC_DIR, 'card.html'));
+      return serveFile(req, res, path.join(PUBLIC_DIR, 'card.html'));
     }
 
     // ---- Static Files ----
     const safeRel = path.normalize(pathname).replace(/^(\.\.(\/|\\|$))+/, '');
     const fullPath = path.join(PUBLIC_DIR, safeRel);
     if (fullPath.startsWith(PUBLIC_DIR)) {
-      return serveFile(res, fullPath);
+      return serveFile(req, res, fullPath);
     }
 
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

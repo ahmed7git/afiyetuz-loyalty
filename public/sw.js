@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'afiyetuz-loyalty-v27';
+const CACHE_NAME = 'afiyetuz-loyalty-v28-__BUILD__';
 const PRECACHE_URLS = [
   '/card',
   '/manifest.webmanifest',
@@ -9,8 +9,7 @@ const PRECACHE_URLS = [
   '/js/card.js',
   '/js/theme.js',
   '/assets/logo.svg',
-  '/assets/logo.png',
-  '/assets/stamp-dish.png',
+  '/assets/stamp-dish.webp',
   '/assets/card-ornament-top.svg',
   '/assets/card-ornament-bottom.svg',
   '/assets/card-ornament-top-dark.svg',
@@ -30,7 +29,7 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: 'reload' })))).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS.map((u) => (u.includes('?v=') ? u : new Request(u, { cache: 'reload' }))))).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -80,6 +79,19 @@ self.addEventListener('fetch', (event) => {
 
   // Never cache dynamic API/claim/cashier endpoints
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/claim') || url.pathname === '/' || url.pathname.startsWith('/cashier')) {
+    return;
+  }
+
+  // Pictures, fonts, styles and scripts carry the version of their content in the address, so the saved copy is
+  // always the right one: no need to ask the network first
+  if (url.searchParams.has('v')) {
+    event.respondWith(caches.match(req).then((saved) => saved || fetch(req).then((res) => {
+      if (res.ok) {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+      }
+      return res;
+    })));
     return;
   }
 
