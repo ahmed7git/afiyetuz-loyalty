@@ -740,6 +740,7 @@
     document.getElementById('editPhone').value = c ? (c.phone || '') : '';
     document.getElementById('editStamps').value = c ? (c.stamps || 0) : 1;
     document.getElementById('editStamps').dataset.shown = document.getElementById('editStamps').value;
+    document.getElementById('editStampsField').classList.toggle('hidden', state.user.role !== 'admin');
     document.getElementById('customerModal').classList.remove('hidden');
   }
   function closeModal() { document.getElementById('customerModal').classList.add('hidden'); }
@@ -758,7 +759,7 @@
       phone: document.getElementById('editPhone').value,
     };
     const stamps = Number(document.getElementById('editStamps').value) || 0;
-    if (!id || stamps !== Number(document.getElementById('editStamps').dataset.shown)) body.stamps = stamps;
+    if (state.user.role === 'admin' && (!id || stamps !== Number(document.getElementById('editStamps').dataset.shown))) body.stamps = stamps;
     try {
       const res = id
         ? await api(`/api/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })

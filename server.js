@@ -1457,7 +1457,9 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية تسجيل عميل/ختم يدوياً' });
         }
         const body = await readJsonBody(req);
-        const initialStamps = Math.max(0, Math.min(20, Number(body.stamps) || 1));
+        // Only the admin may open a card with more than its first stamp
+        const maxStamps = Math.max(1, Number(settings.stampsRequired) || 8);
+        const initialStamps = user.role === 'admin' ? Math.max(0, Math.min(maxStamps, Math.floor(Number(body.stamps) || 1))) : 1;
         const customer = await db.createCustomer({
           name: body.name || '',
           phone: body.phone || '',
@@ -1499,7 +1501,11 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 403, { ok: false, message: 'ليس لديك صلاحية تعديل بيانات العميل' });
           }
           const body = await readJsonBody(req);
-          const setStamps = typeof body.stamps === 'number' && !Number.isNaN(body.stamps) && hasPerm(user, 'canManualStamp');
+          // Writing a number of stamps gives away free meals, so it is the admin's alone. Staff add stamps one by one.
+          const setStamps = typeof body.stamps === 'number' && !Number.isNaN(body.stamps);
+          if (setStamps && user.role !== 'admin') {
+            return sendJson(res, 403, { ok: false, message: 'تعديل عدد الأختام متاح للأدمن فقط' });
+          }
           const { customer: saved } = await db.mutateCustomer(id, (c) => {
             if (typeof body.name === 'string') c.name = body.name.trim();
             if (typeof body.phone === 'string') c.phone = body.phone.trim();
@@ -1518,6 +1524,7 @@ const server = http.createServer(async (req, res) => {
             branchName: user.branchName || '',
             customerId: saved.id,
             stampsAfter: saved.stamps,
+            details: setStamps ? { stampsBefore: customer.stamps, stampsAfter: saved.stamps } : undefined,
           });
           notifyWalletsInBackground(saved, settings, publicBaseUrl);
           await broadcastCustomer('customer_updated', { customer: sanitizeCustomer(saved) }, id, settings);
