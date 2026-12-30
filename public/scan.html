@@ -17,6 +17,10 @@
     h1 { margin: 22px 0 4px; font-size: 1.45rem; font-weight: 700; line-height: 1.4; }
     p { margin: 0; max-width: 30ch; color: var(--ink-secondary); text-wrap: balance; }
     .actions { width: 100%; margin-top: 24px; display: grid; gap: 10px; }
+    .details { width: 100%; margin-top: 22px; display: grid; gap: 14px; text-align: start; }
+    .details .btn { margin-top: 6px; }
+    .field-error { margin: 0; max-width: none; color: var(--danger); font-size: 0.9rem; font-weight: 600; }
+    .field-error:empty { display: none; }
     .stamping { display: grid; grid-template-columns: repeat(3, 14px); gap: 10px; margin-top: 26px; }
     .stamping span { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 50%; animation: fillDot 1.5s infinite; }
     .stamping span:nth-child(2) { animation-delay: 0.25s; }
@@ -35,6 +39,24 @@
       <h1>أهلاً بك في عافيتوز</h1>
       <p>نتحقق من بطاقتك</p>
       <div class="stamping" aria-hidden="true"><span></span><span></span><span></span></div>
+    </section>
+
+    <section id="detailsView" class="hidden">
+      <h1>أهلاً بك في عافيتوز</h1>
+      <p>اكتب اسمك ورقم جوالك مرة واحدة لتحصل على بطاقتك.</p>
+      <form id="detailsForm" class="details" novalidate>
+        <div class="field">
+          <label for="newName" class="field-label">الاسم</label>
+          <input id="newName" type="text" class="input" autocomplete="name" maxlength="60" enterkeyhint="next" aria-describedby="nameError">
+          <p id="nameError" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="newPhone" class="field-label">رقم الجوال</label>
+          <input id="newPhone" type="tel" class="input" dir="ltr" autocomplete="tel" inputmode="tel" maxlength="24" enterkeyhint="done" aria-describedby="phoneError">
+          <p id="phoneError" class="field-error" role="alert"></p>
+        </div>
+        <button type="submit" class="btn btn-primary btn-xl">احصل على بطاقتي</button>
+      </form>
     </section>
 
     <section id="waitingView" class="hidden">
@@ -67,7 +89,7 @@
       let pollTimer = null;
 
       function showOnly(id) {
-        ['loadingView', 'waitingView', 'infoView'].forEach((v) => {
+        ['loadingView', 'detailsView', 'waitingView', 'infoView'].forEach((v) => {
           document.getElementById(v).classList.toggle('hidden', v !== id);
         });
       }
@@ -109,6 +131,27 @@
         showOnly('infoView');
       }
 
+      // Filled in by a first-time customer; kept so «إعادة المحاولة» does not ask again
+      let details = null;
+
+      function askDetails(missing) {
+        showOnly('detailsView');
+        const wrong = (k) => Boolean(details) && missing.includes(k);
+        const fields = [['name', 'newName', 'nameError', 'اكتب اسمك من حرفين أو أكثر.'], ['phone', 'newPhone', 'phoneError', 'اكتب رقم جوال صحيحاً، أرقام فقط.']];
+        fields.forEach(([k, input, error, text]) => {
+          document.getElementById(error).textContent = wrong(k) ? text : '';
+          document.getElementById(input).setAttribute('aria-invalid', String(wrong(k)));
+        });
+        const first = fields.find(([k]) => wrong(k));
+        if (first) document.getElementById(first[1]).focus();
+      }
+
+      document.getElementById('detailsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        details = { name: document.getElementById('newName').value, phone: document.getElementById('newPhone').value };
+        startScan();
+      });
+
       async function startScan() {
         showOnly('loadingView');
         const existingCardId = localStorage.getItem(STORAGE_ID) || '';
@@ -119,9 +162,14 @@
           const res = await fetch('/api/stand/scan', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ existingCardId, branchId }),
+            body: JSON.stringify({ existingCardId, branchId, ...details }),
           });
           const data = await res.json();
+
+          if (data.status === 'details_required') {
+            askDetails(data.missing || []);
+            return;
+          }
 
           if (!res.ok || !data.ok) {
             showInfo('تعذّر تسجيل الختم', data.message || 'حاول مجدداً عند الكاشير.');

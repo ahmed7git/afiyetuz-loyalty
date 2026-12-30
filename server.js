@@ -217,14 +217,14 @@ async function listPendingForUser(user) {
     out.push({
       id: r.id,
       existingCardId: r.existingCardId || '',
-      customerName: cust ? cust.name : '',
+      customerName: cust ? cust.name : r.details.name || '',
       currentStamps: cust ? cust.stamps : 0,
       isNewCustomer: !cust,
       branchId: r.branchId || null,
       branchName: r.branchName || 'الباركود الموحد',
       deviceHint: r.deviceHint,
       unverified: Boolean(r.unverified),
-      customerPhone: r.unverified && cust ? cust.phone : '',
+      customerPhone: cust ? (r.unverified ? cust.phone : '') : r.details.phone || '',
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
     });
@@ -282,6 +282,17 @@ function publicCustomer(c) {
     rewardsRedeemed: c.rewardsRedeemed,
     lastVisitAt: c.lastVisitAt,
   };
+}
+
+// What a new customer typed on the scan page. Arabic digits become Latin ones, so staff can search and call the number.
+function readNewCustomerDetails(body) {
+  const name = String(body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const typed = String(body.phone || '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s().\-\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  const phone = /^\+?\d{8,15}$/.test(typed) ? typed : '';
+  return { name: (name.match(/\p{L}/gu) || []).length >= 2 ? name : '', phone };
 }
 
 function publicSettings(s) {
@@ -625,7 +636,7 @@ async function syncAllBranchLocationsToWallets(settings, publicBaseUrl) {
   }
 }
 
-async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, actor = null, branch = null, source = 'stand_stamp' }) {
+async function executeUnifiedStandStamp({ existingCardId, details = {}, plat, publicBaseUrl, actor = null, branch = null, source = 'stand_stamp' }) {
   const settings = await db.getSettings();
   const todayKey = getTodayKey(settings.timezoneOffsetHours);
   const reqStamps = Math.max(1, Number(settings.stampsRequired) || 8);
@@ -652,6 +663,8 @@ async function executeUnifiedStandStamp({ existingCardId, plat, publicBaseUrl, a
   if (!customer) {
     isNewCustomer = true;
     customer = await db.createCustomer({
+      name: details.name,
+      phone: details.phone,
       deviceHint: plat.label,
       initialStamps: 1,
       branchId: branch ? branch.id : (actor ? actor.branchId : null),
@@ -1153,10 +1166,22 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+      // A first visit: the customer writes their own name and number before a card is made
+      const details = existingCust ? {} : readNewCustomerDetails(body);
+      if (!existingCust && !(details.name && details.phone)) {
+        return sendJson(res, 422, {
+          ok: false,
+          status: 'details_required',
+          missing: ['name', 'phone'].filter((k) => !details[k]),
+          message: 'اكتب اسمك ورقم جوالك لإنشاء بطاقتك. إذا لم تظهر الخانات فأغلق الصفحة وامسح الكود من جديد.',
+        });
+      }
+
       // Mode 1: AUTO MODE (instant stamp, strictly once per day per customer)
       if (settings.standMode === 'auto' && !unverified) {
         const result = await executeUnifiedStandStamp({
           existingCardId: validExisting,
+          details,
           plat,
           publicBaseUrl,
           branch: reqBranch,
@@ -1175,6 +1200,7 @@ const server = http.createServer(async (req, res) => {
         const branchObj = reqBranch || (armed.branchId ? await db.getBranch(armed.branchId) : null);
         const result = await executeUnifiedStandStamp({
           existingCardId: validExisting,
+          details,
           plat,
           publicBaseUrl,
           actor,
@@ -1192,6 +1218,7 @@ const server = http.createServer(async (req, res) => {
       const reqObj = {
         id: reqId,
         existingCardId: validExisting,
+        details,
         unverified,
         branchId: reqBranch ? reqBranch.id : null,
         branchName: reqBranch ? reqBranch.name : 'الباركود الموحد',
@@ -1209,11 +1236,11 @@ const server = http.createServer(async (req, res) => {
         {
           id: reqId,
           existingCardId: validExisting,
-          customerName: existingCust ? existingCust.name : '',
+          customerName: existingCust ? existingCust.name : details.name,
           currentStamps: existingCust ? existingCust.stamps : 0,
           isNewCustomer: !existingCust,
           unverified,
-          customerPhone: unverified ? existingCust.phone : '',
+          customerPhone: unverified ? existingCust.phone : details.phone || '',
           branchId: reqObj.branchId,
           branchName: reqObj.branchName,
           deviceHint: plat.label,
@@ -1417,6 +1444,7 @@ const server = http.createServer(async (req, res) => {
         const branchObj = r.branchId ? await db.getBranch(r.branchId) : (user.branchId ? await db.getBranch(user.branchId) : null);
         const result = await executeUnifiedStandStamp({
           existingCardId: r.existingCardId,
+          details: r.details,
           plat: { platform: r.platform, label: r.deviceHint },
           publicBaseUrl,
           actor: user,
