@@ -58,7 +58,8 @@ body.cashier-page:has(#appRoot.hidden) { padding-bottom: 0; }
 .scan-alert-title { margin: 0 0 12px; font-size: 1.1rem; font-weight: 700; }
 .scan-alert.is-reward .scan-alert-title { color: var(--brand-dark); }
 .scan-alert .form-stack { margin-top: 16px; }
-.scan-alert .btn-soft { background: var(--brand-tint-strong); }
+.scan-alert-who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 16px 0 0; color: var(--ink-secondary); }
+.scan-alert-who strong { font-size: 1.1rem; color: var(--ink-primary); }
 
 /* Today */
 

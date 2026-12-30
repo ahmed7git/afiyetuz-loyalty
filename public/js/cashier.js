@@ -343,8 +343,10 @@
         : `أُضيف الختم${customer.name ? ` لـ ${customer.name}` : ''}`;
 
     document.getElementById('scanAlertMeta').innerHTML = renderStampRow(Math.min(customer.stamps, req), req);
-    document.getElementById('quickNameInput').value = customer.name || '';
-    document.getElementById('quickPhoneInput').value = customer.phone || '';
+    // The customer writes these on their own phone; staff only read them here
+    document.getElementById('scanAlertWho').innerHTML = customer.name || customer.phone
+      ? `<strong>${esc(customer.name || 'بدون اسم')}</strong>${customer.phone ? `<span class="ratio">${esc(customer.phone)}</span>` : ''}`
+      : 'بانتظار العميل ليكتب اسمه ورقمه من جواله';
     document.getElementById('quickWhatsappBtn').href = buildWhatsAppUrl(customer);
     document.getElementById('quickRedeemBtn').classList.toggle('hidden', !ready);
   }
@@ -632,38 +634,6 @@
   // -------------------------------------------------------------------------
   // Customer Actions & Profile Edit
   // -------------------------------------------------------------------------
-  ['quickNameInput', 'quickPhoneInput'].forEach((fieldId) => {
-    document.getElementById(fieldId).addEventListener('input', () => {
-      if (!state.lastScannedCustomer) return;
-      const previewCust = {
-        ...state.lastScannedCustomer,
-        name: document.getElementById('quickNameInput').value.trim(),
-      };
-      document.getElementById('quickWhatsappBtn').href = buildWhatsAppUrl(
-        previewCust,
-        document.getElementById('quickPhoneInput').value
-      );
-    });
-  });
-
-  document.getElementById('quickProfileForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!state.lastScannedCustomer) return;
-    try {
-      const res = await api(`/api/customers/${encodeURIComponent(state.lastScannedCustomer.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          name: document.getElementById('quickNameInput').value,
-          phone: document.getElementById('quickPhoneInput').value,
-        }),
-      });
-      upsertCustomer(res.customer);
-      renderScanAlert(res.customer);
-      renderAll();
-      showToast('تم حفظ الاسم وتحديث بطاقة العميل');
-    } catch (err) { showToast(err.message); }
-  });
-
   document.getElementById('scanAlertClose').addEventListener('click', () => renderScanAlert(null));
 
   document.getElementById('quickRedeemBtn').addEventListener('click', () => {
@@ -813,11 +783,8 @@
       if (p.customer) upsertCustomer(p.customer);
       if (p.stats) state.stats = p.stats;
       renderAll();
-      // The customer has just written their name: show it, unless someone here is typing in the same boxes
-      const last = state.lastScannedCustomer;
-      if (last && p.customer && last.id === p.customer.id &&
-          document.getElementById('quickNameInput').value === (last.name || '') &&
-          document.getElementById('quickPhoneInput').value === (last.phone || '')) renderScanAlert(p.customer);
+      // The customer has just written their name: show it
+      if (state.lastScannedCustomer && p.customer && state.lastScannedCustomer.id === p.customer.id) renderScanAlert(p.customer);
     });
     eventSource.addEventListener('customer_redeemed', (e) => {
       const p = JSON.parse(e.data);
