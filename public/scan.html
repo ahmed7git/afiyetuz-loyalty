@@ -17,6 +17,8 @@
     h1 { margin: 22px 0 4px; font-size: 1.45rem; font-weight: 700; line-height: 1.4; }
     p { margin: 0; max-width: 30ch; color: var(--ink-secondary); text-wrap: balance; }
     .actions { width: 100%; margin-top: 24px; display: grid; gap: 10px; }
+    .approved { display: inline-flex; align-items: center; gap: 8px; max-width: none; margin-top: 20px; padding: 8px 16px; border-radius: 24px; background: var(--success-soft); color: var(--success); font-weight: 700; }
+    .approved + h1 { margin-top: 14px; }
     .details { width: 100%; margin-top: 22px; display: grid; gap: 14px; text-align: start; }
     .details .btn { margin-top: 6px; }
     .field-error { margin: 0; max-width: none; color: var(--danger); font-size: 0.9rem; font-weight: 600; }
@@ -42,8 +44,12 @@
     </section>
 
     <section id="detailsView" class="hidden">
-      <h1>أهلاً بك في عافيتوز</h1>
-      <p>اكتب اسمك ورقم جوالك مرة واحدة لتحصل على بطاقتك.</p>
+      <p id="approvedMark" class="approved" role="status">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <span id="approvedText">تمت الموافقة، وسُجّل ختمك</span>
+      </p>
+      <h1>بقيت خطوة واحدة</h1>
+      <p>اكتب اسمك ورقم جوالك مرة واحدة لتفتح بطاقتك.</p>
       <form id="detailsForm" class="details" novalidate>
         <div class="field">
           <label for="newName" class="field-label">الاسم</label>
@@ -55,7 +61,8 @@
           <input id="newPhone" type="tel" class="input" dir="ltr" autocomplete="tel" inputmode="tel" maxlength="24" enterkeyhint="done" aria-describedby="phoneError">
           <p id="phoneError" class="field-error" role="alert"></p>
         </div>
-        <button type="submit" class="btn btn-primary btn-xl">احصل على بطاقتي</button>
+        <button type="submit" class="btn btn-primary btn-xl">افتح بطاقتي</button>
+        <p id="saveError" class="field-error" role="alert"></p>
       </form>
     </section>
 
@@ -87,6 +94,8 @@
       const STORAGE_ID = 'afiyetuz_card_id';
       const STORAGE_SNAP = 'afiyetuz_card_snapshot';
       let pollTimer = null;
+      let answered = false;
+      let next = null; // the stamped card waiting for its holder's name: { data, url }
 
       function showOnly(id) {
         ['loadingView', 'detailsView', 'waitingView', 'infoView'].forEach((v) => {
@@ -95,6 +104,8 @@
       }
 
       function handleStamped(data) {
+        if (answered) return;
+        answered = true;
         clearInterval(pollTimer);
         const c = data.customer;
         try {
@@ -109,13 +120,15 @@
         if (data.unlockedReward) flags.set('reward', '1');
         if (data.bankedExtra) flags.set('banked', '1');
         if (data.walletAlreadyAdded) flags.set('synced', '1');
-        window.location.replace('/card?' + flags.toString());
+        openCard(data, '/card?' + flags.toString(), 'تمت الموافقة، وسُجّل ختمك');
       }
 
       function handleAlreadyScanned(data) {
+        if (answered) return;
+        answered = true;
         clearInterval(pollTimer);
         try { localStorage.setItem(STORAGE_ID, data.customer.cardRef); } catch {}
-        window.location.replace(`/card?id=${encodeURIComponent(data.customer.cardRef)}&dailyLimit=1`);
+        openCard(data, `/card?id=${encodeURIComponent(data.customer.cardRef)}&dailyLimit=1`, 'ختم اليوم مسجّل');
       }
 
       function showInfo(title, msg) {
@@ -131,25 +144,56 @@
         showOnly('infoView');
       }
 
-      // Filled in by a first-time customer; kept so «إعادة المحاولة» does not ask again
-      let details = null;
-
-      function askDetails(missing) {
+      // The stamp is already saved. A card with no name on it asks for one first; the next scan asks again if this page is closed.
+      function openCard(data, url, approvedText) {
+        if (!data.needsDetails) {
+          window.location.replace(url);
+          return;
+        }
+        next = { data, url };
+        document.getElementById('approvedText').textContent = approvedText;
         showOnly('detailsView');
-        const wrong = (k) => Boolean(details) && missing.includes(k);
+      }
+
+      function markFields(missing) {
         const fields = [['name', 'newName', 'nameError', 'اكتب اسمك من حرفين أو أكثر.'], ['phone', 'newPhone', 'phoneError', 'اكتب رقم جوال صحيحاً، أرقام فقط.']];
         fields.forEach(([k, input, error, text]) => {
-          document.getElementById(error).textContent = wrong(k) ? text : '';
-          document.getElementById(input).setAttribute('aria-invalid', String(wrong(k)));
+          document.getElementById(error).textContent = missing.includes(k) ? text : '';
+          document.getElementById(input).setAttribute('aria-invalid', String(missing.includes(k)));
         });
-        const first = fields.find(([k]) => wrong(k));
+        const first = fields.find(([k]) => missing.includes(k));
         if (first) document.getElementById(first[1]).focus();
       }
 
-      document.getElementById('detailsForm').addEventListener('submit', (e) => {
+      document.getElementById('detailsForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        details = { name: document.getElementById('newName').value, phone: document.getElementById('newPhone').value };
-        startScan();
+        const btn = e.target.querySelector('button');
+        const saveError = document.getElementById('saveError');
+        if (btn.disabled) return;
+        btn.disabled = true;
+        saveError.textContent = '';
+        try {
+          const res = await fetch('/api/card/details', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              card: next.data.customer.cardRef,
+              name: document.getElementById('newName').value,
+              phone: document.getElementById('newPhone').value,
+            }),
+          });
+          const out = await res.json();
+          markFields(out.missing || []);
+          if (out.ok) {
+            try { localStorage.setItem(STORAGE_SNAP, JSON.stringify({ customer: out.customer, settings: next.data.settings, cachedAt: Date.now() })); } catch {}
+            window.location.replace(next.url);
+            return;
+          }
+          if (!out.missing) saveError.textContent = out.message || 'تعذّر الحفظ. حاول مرة ثانية.';
+        } catch {
+          saveError.textContent = 'تعذّر الاتصال بالإنترنت. ختمك محفوظ، حاول مرة ثانية.';
+        }
+        btn.disabled = false;
       });
 
       async function startScan() {
@@ -162,14 +206,9 @@
           const res = await fetch('/api/stand/scan', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ existingCardId, branchId, ...details }),
+            body: JSON.stringify({ existingCardId, branchId }),
           });
           const data = await res.json();
-
-          if (data.status === 'details_required') {
-            askDetails(data.missing || []);
-            return;
-          }
 
           if (!res.ok || !data.ok) {
             showInfo('تعذّر تسجيل الختم', data.message || 'حاول مجدداً عند الكاشير.');

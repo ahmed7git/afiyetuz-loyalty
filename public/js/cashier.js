@@ -310,10 +310,9 @@
       <article class="ticket is-waiting">
         <p class="ticket-eyebrow">عميل بانتظار الختم</p>
         <div class="ticket-head">
-          <h3 class="customer-name">${esc(r.customerName || (r.isNewCustomer ? 'عميل جديد' : 'عضو بدون اسم'))}</h3>
+          <h3 class="customer-name">${r.isNewCustomer ? 'عميل جديد' : esc(r.customerName || 'عضو بدون اسم')}</h3>
           ${r.isNewCustomer ? '<span class="chip">أول زيارة</span>' : `<span class="serial-tag">${esc(r.existingCardId)}</span>`}
         </div>
-        ${r.isNewCustomer && r.customerPhone ? `<div class="customer-meta"><span class="ratio">${esc(r.customerPhone)}</span></div>` : ''}
         ${renderStampRow(Math.min(r.currentStamps, reqStamps), reqStamps, r.currentStamps + 1)}
         ${full ? '<p class="ticket-note">بطاقته مكتملة. الختم الجديد يحفظ مكافأته ويبدأ بطاقة جديدة.</p>' : ''}
         ${r.unverified ? `<p class="unverified-note">بطاقة قديمة غير موثّقة. اسأل العميل عن اسمه أو جواله وطابقه${r.customerPhone ? ` (<span class="ratio">${esc(r.customerPhone)}</span>)` : ''} قبل الموافقة.</p>` : ''}
@@ -814,6 +813,11 @@
       if (p.customer) upsertCustomer(p.customer);
       if (p.stats) state.stats = p.stats;
       renderAll();
+      // The customer has just written their name: show it, unless someone here is typing in the same boxes
+      const last = state.lastScannedCustomer;
+      if (last && p.customer && last.id === p.customer.id &&
+          document.getElementById('quickNameInput').value === (last.name || '') &&
+          document.getElementById('quickPhoneInput').value === (last.phone || '')) renderScanAlert(p.customer);
     });
     eventSource.addEventListener('customer_redeemed', (e) => {
       const p = JSON.parse(e.data);
